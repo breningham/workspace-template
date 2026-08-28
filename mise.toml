@@ -117,6 +117,15 @@ flag "-f --force" help="Reinstall every locked skill, not just the missing ones"
 """
 run = "./.scripts/skills.sh"
 
+[tasks.check]
+description = "Validate the workspace shell: repos.yaml, scripts, generated definitions, docs, tools"
+run = "./.scripts/check.sh"
+
 [tasks.format]
 description = "Format the workspace shell with Prettier"
 run = "prettier --write ."
+
+# Fires after `mise install`, which is the first thing a fresh clone runs —
+# wires the git hooks and restores the skills that skills-lock.json pins.
+[hooks]
+postinstall = "git config core.hooksPath .githooks && mise run skills"

@@ -1,0 +1,6 @@
+#!/bin/bash
+# Validate the workspace shell before it can be committed.
+# Wired up by mise's postinstall hook: git config core.hooksPath .githooks
+#
+# Skip a single commit with: git commit --no-verify
+exec mise run check

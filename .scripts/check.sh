@@ -1,0 +1,114 @@
+#!/bin/bash
+# Validate the workspace shell itself: repos.yaml, the scripts, the generated
+# agent definitions, the docs, and the tools the tasks depend on.
+#
+#   mise run check
+#
+# Errors fail the run; warnings are reported and do not.
+set -uo pipefail
+
+cd "$(dirname "$0")/.." || exit 1
+
+ERRORS=0
+WARNINGS=0
+err()  { echo "  ❌ $1"; ERRORS=$((ERRORS + 1)); }
+warn() { echo "  ⚠️  $1"; WARNINGS=$((WARNINGS + 1)); }
+ok()   { echo "  ✅ $1"; }
+
+echo "▸ repos.yaml"
+if ! yq -e '.' repos.yaml >/dev/null 2>&1; then
+    err "repos.yaml is not valid YAML"
+else
+    DUPES=$(yq '.repos[].name' repos.yaml | sort | uniq -d)
+    [ -n "$DUPES" ] && err "duplicate repo names: $(echo "$DUPES" | tr '\n' ' ')"
+
+    while read -r entry; do
+        [ -z "$entry" ] && continue
+        NAME=$(echo "$entry" | yq '.name')
+        URL=$(echo "$entry" | yq '.url')
+        [ "$NAME" = "null" ] && { err "a repos.yaml entry has no name"; continue; }
+        [ "$URL" = "null" ] && err "$NAME: no url"
+        [ "$(echo "$entry" | yq 'has("strategy")')" = "true" ] \
+            && err "$NAME: strategy is no longer supported"
+        [ "$(echo "$entry" | yq 'has("worktrees")')" = "true" ] \
+            && err "$NAME: worktrees belong in the local checkout, not repos.yaml"
+        CHECKOUT=$(echo "$entry" | yq '.checkout')
+        case "$CHECKOUT" in
+            true|false|null) ;;
+            *) err "$NAME: checkout must be true or false, got '$CHECKOUT'";;
+        esac
+        [ "$(echo "$entry" | yq '.tags // "null"')" = "null" ] && warn "$NAME: no tags"
+        [ "$(echo "$entry" | yq '.description // "null"')" = "null" ] && [ "$CHECKOUT" != "false" ] \
+            && warn "$NAME: no description"
+    done < <(yq -o=j -I=0 '.repos[]' repos.yaml)
+    [ "$ERRORS" -eq 0 ] && ok "$(yq '.repos | length' repos.yaml) entries valid"
+fi
+
+echo "▸ scripts"
+SYNTAX_BAD=0
+for f in .scripts/*.sh; do
+    bash -n "$f" 2>/dev/null || { err "$f: syntax error"; SYNTAX_BAD=1; }
+done
+[ "$SYNTAX_BAD" -eq 0 ] && ok "$(ls .scripts/*.sh | wc -l | tr -d ' ') scripts parse"
+if command -v shellcheck >/dev/null 2>&1; then
+    shellcheck -S warning .scripts/*.sh >/dev/null 2>&1 \
+        && ok "shellcheck clean" \
+        || warn "shellcheck reports issues — run: shellcheck -S warning .scripts/*.sh"
+else
+    warn "shellcheck not installed — skipping lint"
+fi
+
+echo "▸ generated definitions"
+if ./.scripts/agents.sh --check; then
+    ok "inlined bodies match their sources"
+else
+    err "generated agent/skill files are stale"
+fi
+
+echo "▸ formatting"
+if prettier --check . >/dev/null 2>&1; then
+    ok "prettier clean"
+else
+    err "formatting drift — run: mise run format"
+fi
+
+echo "▸ docs"
+TASKS=$(mise tasks --no-header 2>/dev/null | awk '{print $1}')
+DOC_FILES="README.md AGENTS.md"
+for t in $(grep -rhoE "mise run [a-z-]+" $DOC_FILES docs/*.md 2>/dev/null | awk '{print $3}' | sort -u); do
+    echo "$TASKS" | grep -qx "$t" || err "documented task does not exist: mise run $t"
+done
+for t in $TASKS; do
+    grep -q "mise run $t" README.md || warn "task not documented in README: $t"
+done
+for link in GEMINI.md .github/copilot-instructions.md; do
+    [ -e "$link" ] || err "$link is a broken symlink"
+done
+[ "$ERRORS" -eq 0 ] && ok "task references and instruction symlinks resolve"
+
+echo "▸ skills"
+MISSING_SKILLS=""
+for name in $(yq -p json -o=t '.skills | keys | .[]' skills-lock.json 2>/dev/null); do
+    [ -e ".agents/skills/$name" ] || MISSING_SKILLS="$MISSING_SKILLS $name"
+done
+if [ -n "$MISSING_SKILLS" ]; then
+    warn "locked skills not installed:$MISSING_SKILLS — run: mise run skills"
+else
+    ok "all locked skills present"
+fi
+
+echo "▸ tools"
+for bin in git yq prettier skills; do
+    command -v "$bin" >/dev/null 2>&1 || err "$bin not on PATH"
+done
+for bin in codebase-memory-mcp gh; do
+    command -v "$bin" >/dev/null 2>&1 || warn "$bin not on PATH — some tasks will degrade"
+done
+[ -f mise.lock ] || warn "mise.lock missing — the toolchain is unpinned"
+
+echo
+if [ "$ERRORS" -gt 0 ]; then
+    echo "❌ $ERRORS error(s), $WARNINGS warning(s)."
+    exit 1
+fi
+echo "✅ Workspace healthy ($WARNINGS warning(s))."
