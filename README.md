@@ -1,31 +1,34 @@
 # Workspace Meta-Repository Template
 
 A centralized, LLM-friendly workspace manager for polyrepo environments. This
-template bootstraps independent Git repositories and bare-repo worktrees from a
-single configuration file, entirely avoiding the overhead of Git submodules.
+template bootstraps independent Git repositories from a single configuration
+file, entirely avoiding the overhead of Git submodules.
 
-It isolates global documentation and LLM context from production codebases,
+It isolates shared documentation and LLM context from production codebases,
 drives everything through [mise](https://mise.jdx.dev/) tasks, and maintains a
-cross-repo code graph for structural code queries across services.
+cross-repo code index for structural code queries across services.
 
 ## Prerequisites
 
-Ensure the following are installed on your system:
-
-- **Git**
+- **Git** with SSH access to the repositories you will check out
 - **[mise](https://mise.jdx.dev/)** — the task runner; it provisions the rest of
-  the toolchain (`yq`, `prettier`, `code-review-graph`) from `mise.toml`.
-- **[Zed](https://zed.dev/)** (for the `mise run open` multi-root launcher).
+  the toolchain from `mise.toml`, including the code-index CLI
 
-## Getting Started
+Optional, for individual tasks:
 
-1. Clone this repository (do not use `--recursive`).
-2. Initialize it (activates `.gitignore`, wires the MCP config, resets git
-   history, then self-destructs):
+- **[GitHub CLI](https://cli.github.com/)** — repository discovery and `mise run add`
+- **[Zed](https://zed.dev/)** — the `mise run open` multi-root launcher
+
+## Getting started
+
+1. Click **Use this template** on GitHub (or clone it, do not use `--recursive`).
+2. Initialize the new workspace — activates `.gitignore`, resets git history,
+   then self-destructs:
    ```bash
    ./init.sh
    ```
-3. Trust the toolchain and let mise install it:
+3. Trust the toolchain and let mise install it (this also wires the git hooks
+   and restores pinned skills):
    ```bash
    mise trust && mise install
    ```
@@ -34,37 +37,121 @@ Ensure the following are installed on your system:
    ```bash
    mise run setup
    ```
-6. Launch the unified workspace:
+6. Validate the shell and see the state of every checkout:
    ```bash
-   mise run open
+   mise run check
+   mise run status
    ```
 
-## mise tasks
+## Everyday commands
 
-| Task | What it does |
-|------|--------------|
-| `mise run setup` | Bootstrap every repo/worktree in `repos.yaml` (idempotent). Tag filter: `mise run setup -- backend`. |
-| `mise run add <url>` | Add a new repo to `repos.yaml` and check it out (prompts, all skippable via flags). |
-| `mise run rm <name>` | Remove a repo from `repos.yaml` and delete its checkout. |
-| `mise run status` | Branch / dirty / sync / graph status for every repo, plus drift. |
-| `mise run open` | Launch the multi-root workspace in Zed. |
-| `mise run wt add\|rm\|prune` | Manage `strategy: worktree` worktrees. |
-| `mise run update` | `git pull --ff-only` every repo/worktree (optional tag filter). |
-| `mise run each -- <cmd>` | Run a command in every checked-out repo/worktree. |
-| `mise run graph build\|refresh\|status\|daemon` | Manage the cross-repo code graph. |
-| `mise run format` | Prettier across the shell repo. |
+Run all workspace commands from this repository's root. Use `mise tasks` to see
+the complete list.
 
-### Adding a repo
+| Command                      | Purpose                                                                           |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| `mise run status`            | Show each checkout's branch, working-tree state, upstream sync, and index status. |
+| `mise run update`            | Fast-forward every checkout without overwriting local work.                       |
+| `mise run update -- <tag>`   | Update only repositories with the given tag.                                      |
+| `mise run each -- <command>` | Run a command in every checkout, such as `mise run each -- git status -s`.        |
+| `mise run open`              | Open all checked-out repositories as a Zed workspace.                             |
+| `mise run graph build`       | Incrementally index every checkout in codebase-memory-mcp. `refresh` is an alias. |
+| `mise run graph status`      | Show indexed projects and node counts.                                            |
+| `mise run skills`            | Restore skills pinned in `skills-lock.json`; add `--force` to reinstall them.     |
+| `mise run agents`            | Regenerate Claude's wrappers from the shared agent and skill definitions.         |
+| `mise run claude <repo>`     | Start Claude in a canonical checkout or inline worktree.                          |
+| `mise run codex <repo>`      | Start Codex in a canonical checkout or inline worktree.                           |
+| `mise run copilot <repo>`    | Start GitHub Copilot in a canonical checkout or inline worktree.                  |
+| `mise run opencode <repo>`   | Start OpenCode in a canonical checkout or inline worktree.                        |
+| `mise run format`            | Format the workspace shell with Prettier.                                         |
+| `mise run check`             | Validate this workspace shell before committing changes to it.                    |
+
+`mise run setup` and `mise run update` follow the same failure behaviour: they
+finish the remaining repositories, list failures, and exit with a non-zero
+status — treat a bare "complete" line as the only success signal.
+
+## Repository catalogue
+
+[`repos.yaml`](repos.yaml) is the source of truth for both repository discovery
+and the local working set. Each entry records the Git URL, branch, tags, setup
+commands, and a description written to help engineers and agents find the right
+repository.
+
+- Entries with `checkout: false` are catalogue records. Setup does not clone or
+  index them.
+- Repositories are checked out into `<name>/`.
+- Additional branches use inline worktrees under `<name>/.worktrees/<branch>/`
+  without changing `repos.yaml`.
+
+Add or remove repositories through the workspace tasks:
 
 ```bash
-mise run add git@github.com:ClickDealer/click-foo-service.git
-# …or fully non-interactive:
-mise run add <url> --name foo --defaultBranch develop \
-  --description "…" --setupCommands="npm install, npm run build" --tags "backend,core"
+mise run add git@github.com:example/example-service.git
+mise run rm example-service
 ```
 
-It appends a valid entry to `repos.yaml` (description defaults to the repo's
-GitHub description via `gh`), then clones and runs the post-checkout hook.
+Manage inline worktrees with:
+
+```bash
+mise run wt add example-service feature/example
+mise run wt rm example-service feature/example
+mise run wt list example-service
+mise run wt prune example-service
+```
+
+Removal commands protect uncommitted and unpushed work; repository removal also
+refuses while linked worktrees exist. Never edit `.worktrees/` manually, and
+never run scripts from `.scripts/` directly.
+
+The agent launchers can create or reuse an inline worktree before starting the
+CLI:
+
+```bash
+mise run claude example-service --worktree feature/example
+mise run codex example-service --worktree feature/example
+mise run copilot example-service --worktree feature/example
+mise run opencode example-service --worktree feature/example
+```
+
+Omit `--worktree` to use the canonical checkout. Arguments after `--` pass
+through to the agent CLI.
+
+## Working in a child repository
+
+Before changing a child repository:
+
+1. Change into the repository or worktree directory.
+2. Read its `AGENTS.md`, `CLAUDE.md`, and `README.md` when present.
+3. Use that repository's package manager, validation commands, branch model, and
+   pull request template.
+
+There is no root build, test, or lint command for all repositories. The
+workspace shell's `mise run check` validates only the shell configuration and
+tooling.
+
+## Agent and architecture context
+
+[`AGENTS.md`](AGENTS.md) contains the canonical workspace instructions. Child
+repository instructions take precedence inside their directories. Shared agent
+and skill definitions live under `.agents/` and generate the harness-specific
+wrappers used by Claude Code, Codex, and GitHub Copilot.
+
+`codebase-memory-mcp` indexes code structure and supports cross-repository
+symbol, caller, callee, and impact searches. It is installed by mise and wired
+as an MCP server in `.mcp.json` (Claude Code) and `.opencode.json` (OpenCode).
+The index does not model HTTP calls between services — keep those contracts in
+your API specs.
+
+## Shared decisions and local plans
+
+Durable cross-repository decisions belong in tracked architecture decision
+records under [`docs/adrs/`](docs/adrs/). ADRs capture why a decision was made
+and what follows from it.
+
+Execution plans under `docs/plans/` and scratch specifications under
+`docs/superpowers/` are private to the local workspace. Git ignores both
+directories. Do not stage or commit their contents, and do not store secrets in
+them.
 
 ## Shell completions (zsh / fish)
 
@@ -86,44 +173,25 @@ mise completion fish > ~/.config/fish/completions/mise.fish
 
 (See `mise completion --help` for bash and other shells.)
 
-## Configuration (`repos.yaml`)
+## Workspace layout
 
-The `repos.yaml` file is the source of truth for your local environment. It
-supports standard clones and bare-repo worktrees for larger monorepos.
+```text
+.
+├── repos.yaml          # Repository catalogue and checkout configuration
+├── mise.toml           # Pinned tools and workspace tasks
+├── AGENTS.md           # Canonical agent instructions
+├── skills-lock.json    # Pins the installed agent skills
+├── docs/               # Shared guidance and architecture decision records
+│   ├── adrs/           # Tracked architecture decision records
+│   ├── plans/          # Local, git-ignored ticket plans
+│   └── superpowers/    # Local, git-ignored scratch specifications
+├── .agents/            # Shared agent and skill definitions
+├── .githooks/          # pre-commit validation, wired by mise's postinstall
+├── .scripts/           # Internal task implementations; invoke through mise
+└── <repository>/       # Independent, git-ignored child repositories
+    └── .worktrees/     # Optional inline branch worktrees
+```
 
-### Schema Options
-
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `name` | String | The local directory name. |
-| `url` | String | The remote Git URL (SSH). |
-| `strategy` | String | (Optional) `clone` (default) or `worktree`. |
-| `branch` | String | (Optional) Target branch for standard clones. Defaults to `main`. |
-| `worktrees` | Array | (Optional) Branches to check out into isolated folders under the `worktree` strategy. |
-| `tags` | Array | (Optional) Grouping labels for selective bootstrap (`mise run setup -- <tag>`). |
-| `setup_commands` | Array | (Optional) Commands run inside the repo after checkout. `setup_command` (string) also supported. |
-| `description`| String | (Optional) Multi-line project context for local LLMs. |
-
-A top-level `global.setup_commands` block runs in every repo after checkout
-(used by default to register each repo into the code graph).
-
-## Cross-repo code index
-
-`mise run graph build` incrementally indexes every checked-out repo into
-[codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp), which
-manages its own index storage. The MCP server is wired in `.mcp.json` and
-`.opencode.json`, exposing symbol, caller/callee, and impact tools. Don't use
-the index? Drop the `global.setup_commands` block from `repos.yaml`, the
-`graph` task from `mise.toml`, and both MCP config files.
-
-## Agent instructions
-
-`AGENTS.md` is the canonical operating context for coding agents. `CLAUDE.md`,
-`GEMINI.md`, and `.github/copilot-instructions.md` are symlinks to it — edit
-`AGENTS.md` and every agent picks it up.
-
-## Directory Structure
-
-The `.gitignore` ignores all cloned service directories at the root, keeping
-only the shell's own directories and tracked files. The parent repository
-serves purely as a structural shell.
+The shell tracks only its configuration, scripts, agent definitions, shared
+documentation, and ADRs. Child repositories, local planning files, and inline
+worktrees remain git-ignored.

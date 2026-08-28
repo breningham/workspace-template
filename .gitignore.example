@@ -5,6 +5,10 @@
 !.scripts/
 !.github/
 !.agents/
+!.githooks/
+!docs/
+docs/plans/
+docs/superpowers/
 
 # Skills installed from skills-lock.json by `mise run skills` are machine
 # state, not tracked content.

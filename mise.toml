@@ -14,6 +14,12 @@ claude-code = "latest"
 "npm:skills" = "latest"
 opencode = "latest"
 
+# Record every resolved tool version + checksum in mise.lock, so a fresh clone
+# installs the versions this workspace was last verified against rather than
+# whatever "latest" resolves to that day.
+[settings]
+lockfile = true
+
 [tasks.add]
 description = "Add a new repo to repos.yaml and check it out"
 usage = '''
