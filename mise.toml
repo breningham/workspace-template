@@ -30,6 +30,7 @@ arg "<name>" help="Repo name (as in repos.yaml)"
 complete "name" run="yq '.repos[].name' repos.yaml"
 flag "-y --yes" help="Skip the confirmation prompt"
 flag "--keep-files" help="Drop the repos.yaml entry only; keep files"
+flag "--force" help="Delete even when the checkout holds unpushed or uncommitted work"
 '''
 run = "./.scripts/rm.sh"
 
@@ -38,7 +39,7 @@ description = "Show branch / dirty / sync / graph status for every repo"
 run = "./.scripts/status.sh"
 
 [tasks.setup]
-description = "Bootstrap all repositories and worktrees defined in repos.yaml (optional tag filter: mise run setup -- backend)"
+description = "Bootstrap all repositories defined in repos.yaml (optional tag filter: mise run setup -- backend)"
 usage = '''
 arg "[tag]" help="Only bootstrap repos with this tag"
 complete "tag" run="yq '.repos[].tags[]' repos.yaml | sort -u"
@@ -50,17 +51,20 @@ description = "Launch the multi-root workspace in Zed"
 run = "./.scripts/open.sh"
 
 [tasks.wt]
-description = "Manage workspace worktrees (subcommands: add, rm, prune)"
+description = "Manage inline repository worktrees (subcommands: add, rm, list, prune)"
 usage = '''
-arg "<command>" help="add | rm | prune"
-arg "[repo]" help="Worktree-strategy repo"
+arg "<command>" help="add | rm | list | prune"
+arg "[repo]" help="Repository name"
 arg "[branch]" help="Branch name"
-complete "repo" run="yq '.repos[] | select(.strategy == \"worktree\") | .name' repos.yaml"
+arg "[start_point]" help="Start point for a new branch (default: HEAD)"
+flag "-y --yes" help="Skip the confirmation prompt on rm"
+flag "--force" help="rm: delete even when the worktree holds unpushed or uncommitted work"
+complete "repo" run="yq '.repos[] | select(.checkout != false) | .name' repos.yaml"
 '''
 run = "./.scripts/worktree.sh"
 
 [tasks.update]
-description = "Pull latest (ff-only) for every repo/worktree (optional tag filter: mise run update backend)"
+description = "Pull latest (ff-only) for every canonical checkout (optional tag filter: mise run update backend)"
 usage = '''
 arg "[tag]" help="Only update repos with this tag"
 complete "tag" run="yq '.repos[].tags[]' repos.yaml | sort -u"
@@ -68,7 +72,7 @@ complete "tag" run="yq '.repos[].tags[]' repos.yaml | sort -u"
 run = "./.scripts/update.sh"
 
 [tasks.each]
-description = "Run a command in every repo/worktree (e.g. mise run each -- git status -s)"
+description = "Run a command in every canonical checkout (e.g. mise run each -- git status -s)"
 run = "./.scripts/each.sh"
 
 [tasks.graph]
