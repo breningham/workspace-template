@@ -33,5 +33,14 @@ export WORKSPACE_AGENT_ID="$WORKSPACE_AGENT_HARNESS:$PROJECT:$AGENT_BRANCH"
 
 export OPENCODE_CONFIG="$OPENCODE_CONFIG_FILE"
 
+# OpenCode only discovers project skills up to the child repo's git root, so
+# inject the workspace skill directories (absolute paths — skills.paths
+# resolves relative paths against the CWD) as a runtime config override.
+export OPENCODE_CONFIG_CONTENT="$(node -e '
+process.stdout.write(JSON.stringify({
+    skills: { paths: [process.argv[1] + "/.claude/skills", process.argv[1] + "/.agents/skills"] },
+}))
+' "$WORKSPACE_ROOT")"
+
 cd "$WORKSPACE_ROOT"
 exec opencode "$AGENT_PROJECT_DIR" ${AGENT_ARGS+"${AGENT_ARGS[@]}"}
