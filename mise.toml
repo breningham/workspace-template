@@ -11,6 +11,7 @@ prettier = "latest"
 codex = "latest"
 claude-code = "latest"
 "npm:@github/copilot" = "latest"
+"npm:skills" = "latest"
 opencode = "latest"
 
 [tasks.add]
@@ -101,6 +102,20 @@ run = "./.scripts/each.sh"
 # capture and break.
 description = "Manage the codebase-memory-mcp index (subcommands: build, refresh, status)"
 run = "./.scripts/graph.sh"
+
+[tasks.agents]
+description = "Re-inline the shared agent/skill bodies (.agents/) into the Claude definitions (.claude/agents/, .claude/skills/)"
+usage = """
+flag "--check" help="Report stale generated files without rewriting them"
+"""
+run = "./.scripts/agents.sh"
+
+[tasks.skills]
+description = "Restore the agent skills recorded in skills-lock.json (--force reinstalls all)"
+usage = """
+flag "-f --force" help="Reinstall every locked skill, not just the missing ones"
+"""
+run = "./.scripts/skills.sh"
 
 [tasks.format]
 description = "Format the workspace shell with Prettier"

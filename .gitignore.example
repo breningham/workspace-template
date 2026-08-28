@@ -4,6 +4,11 @@
 # ...but keep the workspace shell's own directories.
 !.scripts/
 !.github/
+!.agents/
+
+# Skills installed from skills-lock.json by `mise run skills` are machine
+# state, not tracked content.
+.agents/skills/*
 
 .DS_Store
 
