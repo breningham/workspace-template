@@ -3,11 +3,12 @@
 #   mise run setup            Bootstrap everything (idempotent)
 #   mise run setup -- backend Only repos tagged 'backend'
 #
-# Available strategies: 'clone' (default) or 'worktree'.
+# Entries with `checkout: false` are catalogued only: described here for
+# discovery, never cloned or indexed. Flip to true to start working in one.
 
-# Commands run inside every repo after it is first checked out, before its own
-# `setup_commands`. Used here to register each repo into the cross-repo code
-# graph. Remove this block if you don't use code-review-graph.
+# Commands run inside every repo after it is checked out, before its own
+# `setup_commands`. Used here to index each repo into the cross-repo code
+# graph. Remove this block if you don't use codebase-memory-mcp.
 global:
   setup_commands:
     # Index each repo into the code graph exactly once: clones always, worktree
@@ -16,11 +17,10 @@ global:
     - '[ ${IS_PRIMARY_CHECKOUT:-1} = 1 ] && code-review-graph register . --alias $REPO_NAME && code-review-graph build || true'
 
 repos:
-  # Example 1: Standard microservice (default clone strategy)
+  # Example 1: Standard microservice (default clone to <name>/)
   - name: document-service
     url: git@github.com:ClickDealer/click-document-service.git
     branch: main
-    strategy: clone # Optional, implicitly defaults to 'clone'
     tags:
       - backend
       - core
@@ -35,21 +35,17 @@ repos:
       - mise use node@24
       - npm install
 
-  # Example 2: Massive monorepo (bare-repo worktree strategy)
+  # Example 2: Frontend monorepo. The canonical checkout is ./click-apps;
+  # concurrent branches live under ./click-apps/.worktrees/<branch>/ via
+  #   mise run wt add click-apps <branch>
+  # Worktree state never belongs in this file.
   - name: click-apps
     url: git@github.com:ClickDealer/click-apps.git
-    strategy: worktree
-    worktrees:
-      - main
-      - develop
-      - staging
     tags:
       - frontend
       - monorepo
     description: |
       Primary monorepo encompassing Next.js, React, and Tailwind CSS applications.
-      Uses bare-repo worktrees to allow running multiple environments simultaneously
-      without huge disk overhead.
 
   # Example 3: Another service targeting a specific active branch
   - name: feature-flag-service
@@ -60,3 +56,15 @@ repos:
       - internal-tools
     description: |
       Internal feature flag toggle service.
+
+  # Example 4: Catalogued only — described for discovery, never cloned.
+  # Set checkout: true (and add setup_commands) to check it out.
+  - name: example-catalogued-service
+    url: git@github.com:ClickDealer/click-example-service.git
+    checkout: false
+    tags:
+      - backend
+    description: |
+      Exists but is not part of the local working set. Its description may
+      still help you (and agents) decide where to look — or that it should be
+      checked out.

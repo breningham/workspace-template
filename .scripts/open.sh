@@ -14,8 +14,7 @@ while read -r PATH_ENTRY; do
         VALID_PATHS+=("$PATH_ENTRY")
     fi
 done < <(
-    yq '.repos[] | select(.strategy == "worktree") | .name + "/" + .worktrees[]' "$YAML_FILE"
-    yq '.repos[] | select(.strategy != "worktree") | .name' "$YAML_FILE"
+    yq '.repos[] | select(.checkout != false) | .name' "$YAML_FILE"
 )
 
 if [ ${#VALID_PATHS[@]} -eq 0 ]; then

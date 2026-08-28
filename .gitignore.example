@@ -5,10 +5,7 @@
 !.scripts/
 !.github/
 
-# Git's internal bare-repo storage for `strategy: worktree` repos.
-.bare-repos/
-
-# code-review-graph index (also written inside each cloned repo).
-.code-review-graph/
-
 .DS_Store
+
+# Local mise overrides (secrets, machine-specific env).
+mise.local.toml

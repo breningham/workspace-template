@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run a command in every checked-out repo / worktree declared in repos.yaml.
+# Run a command in every canonical checkout declared in repos.yaml.
 # Continues past failures and reports a non-zero exit per repo.
 #
 #   mise run each -- git status -s
@@ -19,20 +19,10 @@ if [ "$#" -eq 0 ]; then
     exit 1
 fi
 
-# Emit every existing checked-out path (worktree repos expand to each worktree).
 paths() {
     yq -o=j -I=0 '.repos[]' "$YAML_FILE" | while read -r repo; do
         NAME=$(echo "$repo" | yq '.name')
-        STRATEGY=$(echo "$repo" | yq '.strategy // "clone"')
-        if [ "$STRATEGY" == "worktree" ]; then
-            yq -o=j -I=0 '.worktrees[]' <<< "$repo" 2>/dev/null | while read -r wt; do
-                BRANCH=$(echo "$wt" | tr -d '"')
-                P="$NAME/$BRANCH"
-                [ -d "$P" ] && echo "$P"
-            done
-        else
-            [ -d "$NAME" ] && echo "$NAME"
-        fi
+        [ -d "$NAME" ] && echo "$NAME"
     done
 }
 

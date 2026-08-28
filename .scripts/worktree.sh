@@ -1,111 +1,157 @@
 #!/bin/bash
-YAML_FILE="repos.yaml"
-BARE_DIR=".bare-repos"
-# mise passes <command> [repo] [branch] as usage_* vars; fall back to $1..$3
-# for direct ./.scripts/worktree.sh invocation.
+set -euo pipefail
+
+source "$(dirname "$0")/_repo-safety.sh"
+
+YAML_FILE="$(pwd)/repos.yaml"
 COMMAND="${usage_command:-${1:-}}"
 ARG_REPO="${usage_repo:-${2:-}}"
 ARG_BRANCH="${usage_branch:-${3:-}}"
+ARG_START_POINT="${usage_start_point:-${4:-HEAD}}"
+ASSUME_YES=0
+FORCE=0
+[ "${usage_yes:-}" = "true" ] && ASSUME_YES=1
+[ "${usage_force:-}" = "true" ] && FORCE=1
+for arg in "$@"; do
+    case "$arg" in
+        -y|--yes) ASSUME_YES=1;;
+        --force) FORCE=1;;
+    esac
+done
+
+[ -f "$YAML_FILE" ] || { echo "❌ repos.yaml not found. Run from the workspace root."; exit 1; }
+
+require_repo() {
+    local repo="$1"
+    [ -n "$repo" ] || { echo "❌ Repository name required."; exit 1; }
+    REPO="$repo" yq -e '.repos[] | select(.name == strenv(REPO) and .checkout != false) | .name' "$YAML_FILE" >/dev/null 2>&1 \
+        || { echo "❌ Repository '$repo' is not in the checked-out working set."; exit 1; }
+    [ -d "$repo" ] && git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
+        || { echo "❌ Repository '$repo' is not checked out. Run 'mise run setup'."; exit 1; }
+}
+
+exclude_inline_root() {
+    local repo="$1" exclude_file
+    exclude_file=$(git -C "$repo" rev-parse --path-format=absolute --git-path info/exclude)
+    grep -qxF '.worktrees/' "$exclude_file" 2>/dev/null || printf '\n.worktrees/\n' >> "$exclude_file"
+}
+
+find_branch_worktree() {
+    local repo="$1" branch="$2" path="" line
+    while IFS= read -r line; do
+        case "$line" in
+            worktree\ *) path=${line#worktree };;
+            branch\ refs/heads/*)
+                [ "${line#branch refs/heads/}" = "$branch" ] && { printf '%s\n' "$path"; return 0; }
+                ;;
+        esac
+    done < <(git -C "$repo" worktree list --porcelain)
+    return 1
+}
+
+show_worktrees() {
+    local repo="$1" count
+    [ -d "$repo" ] || return 0
+    git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+    count=$(git -C "$repo" worktree list --porcelain | grep -c '^worktree ' || true)
+    [ "$count" -gt 1 ] || [ -n "$ARG_REPO" ] || return 0
+    printf '\n%s\n' "$repo"
+    git -C "$repo" worktree list
+}
 
 case "$COMMAND" in
     add)
-            REPO=$ARG_REPO
-            BRANCH=$ARG_BRANCH
+        require_repo "$ARG_REPO"
+        [ -n "$ARG_BRANCH" ] || { echo "❌ Usage: mise run wt add <repo> <branch> [start-point]"; exit 1; }
+        git check-ref-format --branch "$ARG_BRANCH" >/dev/null
 
-            if [ -z "$REPO" ] || [ -z "$BRANCH" ]; then
-                echo "❌ Usage: mise run wt add <repo-name> <branch-name>"
-                exit 1
-            fi
+        REPO_PATH="$(cd "$ARG_REPO" && pwd -P)"
+        WORKTREE_PATH="$REPO_PATH/.worktrees/$ARG_BRANCH"
+        [ ! -e "$WORKTREE_PATH" ] || { echo "❌ Path already exists: $WORKTREE_PATH"; exit 1; }
+        exclude_inline_root "$ARG_REPO"
 
-            BARE_REPO_PATH="$BARE_DIR/$REPO.git"
-            WORKTREE_PATH="$REPO/$BRANCH"
+        echo "🔍 Fetching latest remote state for '$ARG_REPO'..."
+        git -C "$ARG_REPO" fetch origin --prune
 
-            STRATEGY=$(yq ".repos[] | select(.name == \"$REPO\") | .strategy" "$YAML_FILE")
-            if [ "$STRATEGY" != "worktree" ]; then
-                echo "❌ Repo '$REPO' is not configured with the 'worktree' strategy in repos.yaml."
-                exit 1
-            fi
+        if git -C "$ARG_REPO" show-ref --quiet --verify "refs/heads/$ARG_BRANCH"; then
+            echo "✨ Adding existing local branch '$ARG_BRANCH'..."
+            git -C "$ARG_REPO" worktree add "$WORKTREE_PATH" "$ARG_BRANCH"
+        elif git -C "$ARG_REPO" show-ref --quiet --verify "refs/remotes/origin/$ARG_BRANCH"; then
+            echo "☁️ Adding remote branch '$ARG_BRANCH'..."
+            git -C "$ARG_REPO" worktree add --track -b "$ARG_BRANCH" "$WORKTREE_PATH" "origin/$ARG_BRANCH"
+        else
+            git -C "$ARG_REPO" rev-parse --verify "$ARG_START_POINT^{commit}" >/dev/null
+            echo "🌱 Creating '$ARG_BRANCH' from '$ARG_START_POINT'..."
+            git -C "$ARG_REPO" worktree add -b "$ARG_BRANCH" "$WORKTREE_PATH" "$ARG_START_POINT"
+        fi
 
-            if [ -d "$WORKTREE_PATH" ]; then
-                echo "⚠️ Worktree for branch '$BRANCH' already exists at $WORKTREE_PATH"
-                exit 1
-            fi
-
-            echo "🔍 Fetching latest remote state for '$REPO'..."
-            # Explicitly fetch remote branches to refs/remotes/origin/ for bare repos
-            git --git-dir="$BARE_REPO_PATH" fetch origin "+refs/heads/*:refs/remotes/origin/*"
-
-            if git --git-dir="$BARE_REPO_PATH" show-ref --quiet --verify "refs/heads/$BRANCH"; then
-                echo "✨ Existing local branch found. Checking out worktree for '$BRANCH'..."
-                git --git-dir="$BARE_REPO_PATH" worktree add "$WORKTREE_PATH" "$BRANCH"
-            elif git --git-dir="$BARE_REPO_PATH" show-ref --quiet --verify "refs/remotes/origin/$BRANCH"; then
-                echo "☁️ Existing remote branch found. Checking out worktree for '$BRANCH' tracking origin..."
-                git --git-dir="$BARE_REPO_PATH" worktree add "$WORKTREE_PATH" -b "$BRANCH" "origin/$BRANCH"
-            else
-                echo "🌱 Branch not found. Creating a new worktree tracking 'main'..."
-                git --git-dir="$BARE_REPO_PATH" worktree add "$WORKTREE_PATH" -b "$BRANCH" main
-            fi
-
-            # Execute shared hook
-            if ! ./.scripts/_run-commands.sh "$REPO" "$WORKTREE_PATH" "$(pwd)/$YAML_FILE"; then
-                exit 1
-            fi
-
-            echo "✅ Worktree is fully provisioned."
-            ;;
+        if ! "$(dirname "$0")/_run-commands.sh" "$ARG_REPO" "$WORKTREE_PATH" "$YAML_FILE"; then
+            echo "❌ Worktree created at $WORKTREE_PATH, but setup failed."
+            exit 1
+        fi
+        echo "✅ Worktree ready: $WORKTREE_PATH"
+        ;;
     rm)
-        REPO=$ARG_REPO
-        BRANCH=$ARG_BRANCH
+        require_repo "$ARG_REPO"
+        [ -n "$ARG_BRANCH" ] || { echo "❌ Usage: mise run wt rm <repo> <branch>"; exit 1; }
+        WORKTREE_PATH=$(find_branch_worktree "$ARG_REPO" "$ARG_BRANCH" || true)
+        [ -n "$WORKTREE_PATH" ] || { echo "❌ No worktree has branch '$ARG_BRANCH'."; exit 1; }
+        REPO_PATH="$(cd "$ARG_REPO" && pwd -P)"
+        WORKTREE_ROOT="$REPO_PATH/.worktrees"
+        case "$WORKTREE_PATH" in
+            "$WORKTREE_ROOT"/*) ;;
+            *) echo "❌ Refusing to remove a worktree outside $WORKTREE_ROOT"; exit 1;;
+        esac
 
-        if [ -z "$REPO" ] || [ -z "$BRANCH" ]; then
-            echo "❌ Usage: mise run wt rm <repo-name> <branch-name>"
-            exit 1
+        RISKS=()
+        while IFS= read -r risk; do
+            [ -n "$risk" ] && RISKS+=("$risk")
+        done < <(worktree_risks "$WORKTREE_PATH")
+        require_safe "$WORKTREE_PATH" "$FORCE" ${RISKS+"${RISKS[@]}"}
+        require_confirmation "Remove worktree '$ARG_BRANCH' and its local branch?" "$ASSUME_YES"
+
+        [ "$FORCE" -eq 1 ] && WT_FORCE=(--force) || WT_FORCE=()
+        git -C "$ARG_REPO" worktree remove "$WORKTREE_PATH" ${WT_FORCE+"${WT_FORCE[@]}"}
+        if [ "$FORCE" -eq 1 ]; then
+            git -C "$ARG_REPO" branch -D "$ARG_BRANCH" 2>/dev/null || true
+        elif ! git -C "$ARG_REPO" branch -d "$ARG_BRANCH" 2>/dev/null; then
+            echo "   Kept branch '$ARG_BRANCH' because it is not merged. Delete it with --force."
         fi
 
-        BARE_REPO_PATH="$BARE_DIR/$REPO.git"
-        WORKTREE_PATH="$REPO/$BRANCH"
-
-        if [ ! -d "$WORKTREE_PATH" ]; then
-            echo "⚠️ Worktree directory not found at $WORKTREE_PATH"
-            exit 1
+        parent=$(dirname "$WORKTREE_PATH")
+        while [ "$parent" != "$WORKTREE_ROOT" ] && rmdir "$parent" 2>/dev/null; do
+            parent=$(dirname "$parent")
+        done
+        rmdir "$WORKTREE_ROOT" 2>/dev/null || true
+        echo "✅ Worktree removed."
+        ;;
+    list)
+        if [ -n "$ARG_REPO" ]; then
+            require_repo "$ARG_REPO"
+            show_worktrees "$ARG_REPO"
+        else
+            while IFS= read -r repo; do
+                [ -n "$repo" ] && show_worktrees "$repo"
+            done < <(yq '.repos[] | select(.checkout != false) | .name' "$YAML_FILE")
         fi
-
-        echo "🗑️ Removing worktree for '$BRANCH' in '$REPO'..."
-        git --git-dir="$BARE_REPO_PATH" worktree remove "$WORKTREE_PATH" --force
-        rm -rf "$WORKTREE_PATH" 2>/dev/null || true
-
-        echo "🗑️ Removing local branch '$BRANCH'..."
-        git --git-dir="$BARE_REPO_PATH" branch -D "$BRANCH" 2>/dev/null || true
-
-        echo "✅ Worktree and local branch removed."
         ;;
     prune)
-        echo "🧹 Pruning stale worktrees..."
-        # 1. Purge Git's internal worktree tracking for deleted directories
-        for bare in "$BARE_DIR"/*.git; do
-            [ -e "$bare" ] || continue
-            echo "  Refreshed: $(basename "$bare")"
-            git --git-dir="$bare" worktree prune
+        if [ -n "$ARG_REPO" ]; then
+            require_repo "$ARG_REPO"
+            REPOS=("$ARG_REPO")
+        else
+            REPOS=()
+            while IFS= read -r repo; do
+                [ -d "$repo" ] && REPOS+=("$repo")
+            done < <(yq '.repos[] | select(.checkout != false) | .name' "$YAML_FILE")
+        fi
+        for repo in "${REPOS[@]}"; do
+            git -C "$repo" worktree prune --verbose
         done
-
-        # 2. Find and remove local directories that no longer track an active worktree
-        # (e.g. if you manually deleted a branch directory but forgot to tell git)
-        yq -o=j -I=0 '.repos[] | select(.strategy == "worktree") | .name' "$YAML_FILE" | while read -r repo_name; do
-            [ -d "$repo_name" ] || continue
-            find "$repo_name" -mindepth 1 -maxdepth 1 -type d | while read -r wt_dir; do
-                BARE_REPO_PATH="$BARE_DIR/$repo_name.git"
-                # If Git doesn't list this directory as an active worktree, nuke it safely
-                if ! git --git-dir="$BARE_REPO_PATH" worktree list | grep -q "\[$(basename "$wt_dir")\]"; then
-                    echo "🗑️ Removing orphaned directory: $wt_dir"
-                    rm -rf "$wt_dir"
-                fi
-            done
-        done
-        echo "✅ Prune complete."
+        echo "✅ Worktree metadata pruned. Unregistered directories were left untouched."
         ;;
-
     *)
-        echo "❌ Unknown command. Available: add, rm, prune"
+        echo "❌ Unknown command. Available: add, rm, list, prune"
         exit 1
         ;;
 esac

@@ -1,13 +1,15 @@
 #!/bin/bash
-# Pull latest for every checked-out repo / worktree declared in repos.yaml.
+# Pull latest for every canonical checkout declared in repos.yaml.
 # Fast-forward only, so local work is never clobbered.
 #
 #   mise run update            Update everything
 #   mise run update backend    Only repos tagged 'backend'
+#
+# A repo that cannot fast-forward does not stop the rest; the run ends with a
+# summary and a non-zero exit status.
 set -uo pipefail
 
 YAML_FILE="$(pwd)/repos.yaml"
-BARE_DIR="$(pwd)/.bare-repos"
 # mise passes the [tag] arg as usage_tag; fall back to $1 for direct invocation.
 TARGET_TAG="${usage_tag:-${1:-}}"
 
@@ -16,32 +18,33 @@ if [ ! -f "$YAML_FILE" ]; then
     exit 1
 fi
 
+FAILURES=()
+fail() { # $1 = label, $2 = reason
+    echo "  ⚠️ $2 — $1"
+    FAILURES+=("$1 — $2")
+}
+
 while read -r repo; do
     [ -z "$repo" ] && continue
     NAME=$(echo "$repo" | yq '.name')
-    STRATEGY=$(echo "$repo" | yq '.strategy // "clone"')
     TAGS=$(echo "$repo" | yq '.tags[]' 2>/dev/null)
 
     if [ -n "$TARGET_TAG" ] && ! echo "$TAGS" | grep -q "^$TARGET_TAG$"; then
         continue
     fi
 
-    if [ "$STRATEGY" == "worktree" ]; then
-        BARE="$BARE_DIR/$NAME.git"
-        [ -d "$BARE" ] && git --git-dir="$BARE" fetch --all --prune --quiet
-        yq -o=j -I=0 '.worktrees[]' <<< "$repo" 2>/dev/null | while read -r wt; do
-            BRANCH=$(echo "$wt" | tr -d '"')
-            P="$NAME/$BRANCH"
-            [ -d "$P" ] || continue
-            echo "🔄 $P"
-            git -C "$P" pull --ff-only --quiet || echo "  ⚠️ pull failed (not fast-forward?) — $P"
-        done
-    else
-        [ -d "$NAME" ] || continue
-        echo "🔄 $NAME"
-        git -C "$NAME" pull --ff-only --quiet || echo "  ⚠️ pull failed (not fast-forward?) — $NAME"
-    fi
+    [ -d "$NAME" ] || continue
+    echo "🔄 $NAME"
+    git -C "$NAME" pull --ff-only --quiet || fail "$NAME" "pull failed (not fast-forward?)"
 done < <(yq -o=j -I=0 '.repos[]' "$YAML_FILE")
 
+echo "ℹ️  Refresh the code graph with: mise run graph build"
+
+if [ ${#FAILURES[@]} -gt 0 ]; then
+    echo
+    echo "❌ Update finished with ${#FAILURES[@]} failure(s):"
+    printf '   • %s\n' ${FAILURES+"${FAILURES[@]}"}
+    exit 1
+fi
+
 echo "✅ Update complete."
-echo "ℹ️  If the watch daemon isn't running, refresh graphs with: mise run graph build"
