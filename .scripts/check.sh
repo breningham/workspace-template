@@ -87,14 +87,39 @@ done
 [ "$ERRORS" -eq 0 ] && ok "task references and instruction symlinks resolve"
 
 echo "▸ skills"
+LOCKED_SKILLS=$(yq -p json -o=t '.skills | keys | .[]' skills-lock.json 2>/dev/null)
 MISSING_SKILLS=""
-for name in $(yq -p json -o=t '.skills | keys | .[]' skills-lock.json 2>/dev/null); do
+for name in $LOCKED_SKILLS; do
     [ -e ".agents/skills/$name" ] || MISSING_SKILLS="$MISSING_SKILLS $name"
 done
 if [ -n "$MISSING_SKILLS" ]; then
     warn "locked skills not installed:$MISSING_SKILLS — run: mise run skills"
 else
     ok "all locked skills present"
+fi
+
+# A skill on disk that is neither pinned in skills-lock.json nor tracked in git
+# will silently vanish on a fresh clone — usually a forgotten .gitignore
+# whitelist exception for a hand-written skill.
+ORPHANS=""
+for dir in .agents/skills/* .claude/skills/*; do
+    [ -e "$dir" ] || continue
+    name=$(basename "$dir")
+    echo "$LOCKED_SKILLS" | grep -qx "$name" && continue
+    git ls-files --error-unmatch "$dir" >/dev/null 2>&1 && continue
+    ORPHANS="$ORPHANS $name"
+done
+ORPHANS=$(printf '%s\n' $ORPHANS | sort -u | tr '\n' ' ' | sed 's/ $//')
+if [ -n "$ORPHANS" ]; then
+    warn "skills neither pinned in skills-lock.json nor tracked in git:$ORPHANS — commit them (add a .gitignore exception) or pin them with the skills CLI"
+else
+    ok "no orphaned skills"
+fi
+
+# Nothing tracked in git should still match .gitignore.
+IGNORED_TRACKED=$(git ls-files -i -c --exclude-standard 2>/dev/null)
+if [ -n "$IGNORED_TRACKED" ]; then
+    warn "tracked files match .gitignore (stale exceptions?): $(echo "$IGNORED_TRACKED" | tr '\n' ' ')"
 fi
 
 echo "▸ tools"
