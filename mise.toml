@@ -8,6 +8,10 @@ prettier = "latest"
 "ubi:DeusData/codebase-memory-mcp" = "latest"
 # Powers shell completions for the tasks below (mise delegates to `usage`).
 "ubi:jdx/usage" = "latest"
+codex = "latest"
+claude-code = "latest"
+"npm:@github/copilot" = "latest"
+opencode = "latest"
 
 [tasks.add]
 description = "Add a new repo to repos.yaml and check it out"
@@ -49,6 +53,22 @@ run = "./.scripts/setup.sh"
 [tasks.open]
 description = "Launch the multi-root workspace in Zed"
 run = "./.scripts/open.sh"
+
+[tasks.claude]
+description = "Start Claude in a canonical checkout or inline worktree"
+run = "./.scripts/claude.sh"
+
+[tasks.codex]
+description = "Start Codex in a canonical checkout or inline worktree"
+run = "./.scripts/codex.sh"
+
+[tasks.copilot]
+description = "Start GitHub Copilot in a canonical checkout or inline worktree"
+run = "./.scripts/copilot.sh"
+
+[tasks.opencode]
+description = "Start OpenCode in a canonical checkout or inline worktree"
+run = "./.scripts/opencode.sh"
 
 [tasks.wt]
 description = "Manage inline repository worktrees (subcommands: add, rm, list, prune)"
