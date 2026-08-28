@@ -1,9 +1,8 @@
 {
   "mcpServers": {
-    "code-review-graph": {
-      "command": "uvx",
-      "args": ["code-review-graph", "serve"],
-      "cwd": "__WORKSPACE_DIR__",
+    "codebase-memory-mcp": {
+      "command": "codebase-memory-mcp",
+      "args": [],
       "type": "stdio",
       "env": []
     }

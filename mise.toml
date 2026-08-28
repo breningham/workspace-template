@@ -4,8 +4,8 @@
 node = "24"
 yq = "latest"
 prettier = "latest"
-# Drives the cross-repo code graph (register/build in repos.yaml + the graph task).
-"pipx:code-review-graph" = "2.3.3"
+# Drives the cross-repo code index (setup_commands in repos.yaml + the graph task).
+"ubi:DeusData/codebase-memory-mcp" = "latest"
 # Powers shell completions for the tasks below (mise delegates to `usage`).
 "ubi:jdx/usage" = "latest"
 
@@ -75,7 +75,7 @@ run = "./.scripts/each.sh"
 # No usage spec here on purpose: graph forwards multi-level subcommands
 # (e.g. `graph daemon start`) straight through as $@, which a usage spec would
 # capture and break.
-description = "Manage the code-review-graph index (subcommands: build, refresh, status, daemon)"
+description = "Manage the codebase-memory-mcp index (subcommands: build, refresh, status)"
 run = "./.scripts/graph.sh"
 
 [tasks.format]

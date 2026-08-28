@@ -107,15 +107,14 @@ supports standard clones and bare-repo worktrees for larger monorepos.
 A top-level `global.setup_commands` block runs in every repo after checkout
 (used by default to register each repo into the code graph).
 
-## Cross-repo code graph
+## Cross-repo code index
 
-`mise run graph build` registers and indexes every checked-out repo into a
-central [code-review-graph](https://pypi.org/project/code-review-graph/) registry
-(`~/.code-review-graph/registry.json`), and `mise run graph daemon start` keeps
-the indexes fresh on file changes. The MCP server is wired in `.opencode.json`,
-exposing cross-repo tools (`cross_repo_search`, `query_graph`,
-`get_impact_radius`, …). Don't use the graph? Drop the `global.setup_commands`
-block from `repos.yaml`, the `graph` task from `mise.toml`, and `.opencode.json`.
+`mise run graph build` incrementally indexes every checked-out repo into
+[codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp), which
+manages its own index storage. The MCP server is wired in `.mcp.json` and
+`.opencode.json`, exposing symbol, caller/callee, and impact tools. Don't use
+the index? Drop the `global.setup_commands` block from `repos.yaml`, the
+`graph` task from `mise.toml`, and both MCP config files.
 
 ## Agent instructions
 
@@ -125,7 +124,6 @@ block from `repos.yaml`, the `graph` task from `mise.toml`, and `.opencode.json`
 
 ## Directory Structure
 
-The `.gitignore` ignores all cloned service directories at the root, keeping only
-`.scripts/`, `.github/`, and the tracked shell files. `.bare-repos/` (git's
-worktree storage) and `.code-review-graph/` (graph indexes) are ignored too. The
-parent repository serves purely as a structural shell.
+The `.gitignore` ignores all cloned service directories at the root, keeping
+only the shell's own directories and tracked files. The parent repository
+serves purely as a structural shell.

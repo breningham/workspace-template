@@ -64,29 +64,22 @@ tasks** that wrap the scripts in `.scripts/`.
 A top-level `global.setup_commands` block runs in every repo after checkout,
 before that repo's own `setup_commands`.
 
-## Cross-repo code graph (code-review-graph)
+## Cross-repo code index (codebase-memory-mcp)
 
-A structural graph of the whole workspace is maintained centrally so agents can
-ask callers/callees/impact questions across repos.
+A structural graph of the whole workspace is maintained so agents can ask
+caller/callee/impact questions across repos.
 
-- **How it's wired:** each repo's `setup_commands` (plus the `global` block in
-  `repos.yaml`) run `code-review-graph register . --alias <name>` + `build` on
-  checkout, so a fresh `mise run setup` indexes everything. `mise run graph build`
-  backfills/rebuilds existing checkouts.
-- **Where it lives:** each repo's graph is a self-gitignored
-  `<repo>/.code-review-graph/graph.db`. A central registry at
-  `~/.code-review-graph/registry.json` ties them together for cross-repo queries.
-- **Keeping it fresh:** `mise run graph daemon start` watches all registered
-  repos. The daemon keeps its *own* watch config, separate from the cross-repo
-  registry, so `graph daemon start`/`restart` first syncs the watch list from
-  `repos.yaml` via `daemon add` — otherwise the daemon boots watching 0 repos
-  even when `graph status` shows a full registry. (Storage must stay at the
-  default in-repo path — the daemon hardcodes it, so don't redirect it with
-  `--data-dir`.)
-- **Querying:** the `code-review-graph` MCP server (`.opencode.json`) exposes
-  cross-repo tools (`cross_repo_search`, `list_repos`, `query_graph`,
-  `semantic_search_nodes`, `get_impact_radius`). Single-repo tools operate on the
-  *current* repo, so run them from inside a service dir, not the meta-root.
+- **How it's wired:** the `global.setup_commands` block in `repos.yaml` runs
+  `codebase-memory-mcp cli index_repository` on checkout, so a fresh
+  `mise run setup` indexes everything. `mise run graph build` backfills or
+  incrementally rebuilds existing checkouts.
+- **Where it lives:** codebase-memory-mcp manages its own index storage; each
+  project is identified by its absolute checkout path. `mise run graph status`
+  lists indexed projects and node counts.
+- **Querying:** via the `codebase-memory-mcp` MCP server wired in
+  `.mcp.json` (Claude Code) and `.opencode.json` (OpenCode).
+- **Caveats:** cross-service HTTP edges are not in this graph — model those
+  where your OpenAPI specs live.
 
 ## Committing
 

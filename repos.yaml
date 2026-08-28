@@ -11,10 +11,11 @@
 # graph. Remove this block if you don't use codebase-memory-mcp.
 global:
   setup_commands:
-    # Index each repo into the code graph exactly once: clones always, worktree
-    # repos only on their first listed worktree. REPO_NAME / IS_PRIMARY_CHECKOUT
-    # are exported by .scripts/_run-commands.sh.
-    - '[ ${IS_PRIMARY_CHECKOUT:-1} = 1 ] && code-review-graph register . --alias $REPO_NAME && code-review-graph build || true'
+    # Index each repo into codebase-memory-mcp exactly once. Linked worktrees
+    # share their canonical checkout's index. IS_PRIMARY_CHECKOUT is exported
+    # by .scripts/_run-global-setup-commands.sh.
+    - alias: index into codebase-memory-mcp
+      command: '[ ${IS_PRIMARY_CHECKOUT:-1} = 1 ] && { codebase-memory-mcp cli index_repository "{\"repo_path\": \"$PWD\"}" 2>/dev/null || echo indexing failed, non-fatal; } || echo skipped: not primary checkout'
 
 repos:
   # Example 1: Standard microservice (default clone to <name>/)
