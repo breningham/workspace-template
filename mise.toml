@@ -179,6 +179,10 @@ run = "./.scripts/skills.sh"
 description = "Validate the workspace shell: repos.yaml, scripts, generated definitions, docs, tools"
 run = "./.scripts/check.sh"
 
+[tasks.skills-check]
+description = "Validate skill metadata and report workspace/global Codex catalog size and duplicates"
+run = "python3 .scripts/check-skills.py"
+
 [tasks.upgrade]
 description = "Upgrade the workspace tools and commit the refreshed mise.lock (args pass through to mise upgrade)"
 run = "./.scripts/upgrade.sh"

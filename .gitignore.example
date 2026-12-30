@@ -28,7 +28,7 @@ docs/superpowers/
 
 # Skills installed from skills-lock.json by `mise run skills` are machine
 # state, not tracked content. A workspace-owned skill needs an exception below
-# for its source and one for its Claude link.
+# for its source, one for its Claude link, and one in .prettierignore.
 .agents/skills/*
 .claude/skills/*
 !.agents/skills/.gitkeep

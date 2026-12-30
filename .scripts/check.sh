@@ -83,7 +83,7 @@ fi
 echo "▸ docs"
 TASKS=$(mise tasks --no-header 2>/dev/null | awk '{print $1}')
 DOC_FILES="README.md AGENTS.md"
-for t in $(grep -rhoE "mise run [a-z-]+" $DOC_FILES docs/*.md 2>/dev/null | awk '{print $3}' | sort -u); do
+for t in $(grep -rhoE "mise run [a-z:-]+" $DOC_FILES docs/*.md 2>/dev/null | awk '{print $3}' | sort -u); do
     grep -qx "$t" <<< "$TASKS" || err "documented task does not exist: mise run $t"
 done
 for t in $TASKS; do
@@ -95,6 +95,13 @@ done
 [ "$ERRORS" -eq 0 ] && ok "task references and instruction symlinks resolve"
 
 echo "▸ skills"
+SKILL_STATUS=0
+SKILL_REPORT=$(mise run skills-check) || SKILL_STATUS=$?
+printf '%s\n' "$SKILL_REPORT"
+[ "$SKILL_STATUS" -eq 0 ] || err "skill metadata validation failed"
+if grep -q '^  Warning:' <<< "$SKILL_REPORT"; then
+    warn "skill catalog has warnings (see diagnostics above)"
+fi
 LOCKED_SKILLS=$(yq -p json -o=t '.skills | keys | .[]' skills-lock.json 2>/dev/null)
 MISSING_SKILLS=""
 for name in $LOCKED_SKILLS; do
@@ -105,6 +112,18 @@ if [ -n "$MISSING_SKILLS" ]; then
 else
     ok "all locked skills present"
 fi
+
+for dir in .agents/skills/* .claude/skills/*; do
+    if [ -L "$dir" ] && [ ! -e "$dir" ]; then
+        err "$dir is a broken skill symlink — run: mise run skills"
+        continue
+    fi
+    [ -d "$dir" ] || continue
+    [ -f "$dir/SKILL.md" ] || err "$dir has no SKILL.md entrypoint"
+done
+for name in $LOCKED_SKILLS; do
+    [ -f ".claude/skills/$name/SKILL.md" ] || err "Claude skill $name is unavailable — run: mise run skills"
+done
 
 # A skill on disk that is neither pinned in skills-lock.json nor tracked in git
 # will silently vanish on a fresh clone — usually a forgotten .gitignore

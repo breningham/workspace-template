@@ -1,0 +1,6 @@
+docs/plans/
+docs/superpowers/
+
+# Skills restored from skills-lock.json are third-party content. A
+# workspace-owned skill directory needs an exception below.
+.agents/skills/*/

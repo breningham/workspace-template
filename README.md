@@ -65,6 +65,7 @@ the complete list.
 | `mise run graph build`       | Incrementally index every checkout in codebase-memory-mcp. `refresh` is an alias. |
 | `mise run graph status`      | Show indexed projects and node counts.                                            |
 | `mise run skills`            | Restore skills pinned in `skills-lock.json`; add `--force` to reinstall them.     |
+| `mise run skills-check`      | Validate skill metadata; report catalog size and duplicate skills.                |
 | `mise run agents`            | Regenerate Claude's wrappers from the shared agent and skill definitions.         |
 | `mise run mcp`               | Regenerate every harness MCP config from `.agents/mcp.yaml`.                      |
 | `mise run claude <repo>`     | Start Claude in a canonical checkout or inline worktree.                          |
