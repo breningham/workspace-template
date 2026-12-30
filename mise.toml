@@ -5,9 +5,9 @@ node = "24"
 yq = "latest"
 prettier = "latest"
 # Drives the cross-repo code index (setup_commands in repos.yaml + the graph task).
-"ubi:DeusData/codebase-memory-mcp" = "latest"
+"github:DeusData/codebase-memory-mcp" = "latest"
 # Powers shell completions for the tasks below (mise delegates to `usage`).
-"ubi:jdx/usage" = "latest"
+"github:jdx/usage" = "latest"
 codex = "latest"
 claude-code = "latest"
 "npm:@github/copilot" = "latest"
@@ -19,6 +19,10 @@ opencode = "latest"
 # whatever "latest" resolves to that day.
 [settings]
 lockfile = true
+# Wait before a new release is installed, so a bad or malicious publish has time
+# to be pulled. The agent CLIs and GitHub release assets are excluded.
+minimum_release_age = "6h"
+minimum_release_age_excludes = ["codex", "claude-code", "github:*"]
 
 [tasks.add]
 description = "Add a new repo to repos.yaml and check it out"
@@ -126,6 +130,10 @@ run = "./.scripts/skills.sh"
 [tasks.check]
 description = "Validate the workspace shell: repos.yaml, scripts, generated definitions, docs, tools"
 run = "./.scripts/check.sh"
+
+[tasks.upgrade]
+description = "Upgrade the workspace tools and commit the refreshed mise.lock (args pass through to mise upgrade)"
+run = "./.scripts/upgrade.sh"
 
 [tasks.format]
 description = "Format the workspace shell with Prettier"

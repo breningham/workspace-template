@@ -56,6 +56,7 @@ tasks** that wrap the scripts in `.scripts/`.
 | `mise run skills`                               | Restore the skills recorded in `skills-lock.json` (`--force` reinstalls all).                                                                                                                                   |
 | `mise run check`                                | Validate the shell: repos.yaml schema, scripts, generated definitions, formatting, docs, tools.                                                                                                                 |
 | `mise run format`                               | `prettier --write .` across the shell repo.                                                                                                                                                                     |
+| `mise run upgrade`                              | Run `mise upgrade`, then commit the refreshed `mise.lock`.                                                                                                                                                      |
 
 Tasks carry [`usage`](https://usage.jdx.dev) specs, so mise completes their
 arguments (repo names, tags) in zsh/fish.

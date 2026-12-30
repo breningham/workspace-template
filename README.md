@@ -64,6 +64,7 @@ the complete list.
 | `mise run copilot <repo>`    | Start GitHub Copilot in a canonical checkout or inline worktree.                  |
 | `mise run opencode <repo>`   | Start OpenCode in a canonical checkout or inline worktree.                        |
 | `mise run format`            | Format the workspace shell with Prettier.                                         |
+| `mise run upgrade`           | Run `mise upgrade`, then commit the refreshed `mise.lock`.                        |
 | `mise run check`             | Validate this workspace shell before committing changes to it.                    |
 
 `mise run setup` and `mise run update` follow the same failure behaviour: they
