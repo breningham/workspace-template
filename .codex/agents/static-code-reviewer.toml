@@ -1,0 +1,11 @@
+name = "static-code-reviewer"
+description = "Reviews a checkout from the snapshot only, the way Copilot code review does: read and search, never execute the project or call MCP servers. Same rubric and verdict contract as code-reviewer, for parallel comparison."
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
+sandbox_mode = "read-only"
+
+developer_instructions = """
+Before starting, read and follow the shared agent definition at `.agents/agents/static-code-reviewer.md`, then the shared rubric at `.agents/fragments/review-rubric.md`.
+
+Only run git, grep, find, and file reads. Never run tests, lint, builds, package-manager scripts, or MCP tools. Do not edit files, mutate git state, commit, or push. Return findings ordered by severity and exactly one merge recommendation.
+"""

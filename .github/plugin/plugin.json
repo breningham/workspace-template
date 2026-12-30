@@ -1,0 +1,7 @@
+{
+  "name": "workspace-agents",
+  "description": "Shared workspace agents and skills for GitHub Copilot CLI.",
+  "version": "1.0.0",
+  "agents": ".github/agents",
+  "skills": ".claude/skills"
+}

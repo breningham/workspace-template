@@ -3,7 +3,7 @@
 # (.agents/skills/*.md) and reusable fragments (.agents/fragments/*.md) into the
 # Claude and Copilot definitions (.claude/agents/*.md,
 # .github/agents/*.agent.md, .claude/skills/*/SKILL.md,
-# .claude/output-styles/*.md).
+# .claude/output-styles/*.md, .codex/*.config.toml).
 #
 # Claude Code does not expand @path imports inside agent files — the markdown
 # body becomes the subagent's system prompt verbatim — so each
@@ -29,7 +29,7 @@ cd "$(dirname "$0")/.."
 
 DRIFTED=0
 
-for FILE in .claude/agents/*.md .github/agents/*.agent.md .claude/skills/*/SKILL.md .claude/output-styles/*.md; do
+for FILE in .claude/agents/*.md .github/agents/*.agent.md .claude/skills/*/SKILL.md .claude/output-styles/*.md .codex/*.config.toml; do
     grep -q '<!-- BEGIN include: ' "$FILE" || continue
 
     BEGINS=$(grep -c '<!-- BEGIN include: ' "$FILE")

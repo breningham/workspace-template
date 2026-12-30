@@ -1,0 +1,10 @@
+name = "service-worker"
+description = "Self-contained implementation worker scoped to ONE repo in the polyrepo workspace. Accepts a plain task description or a WorkerBrief document as its task contract."
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
+
+developer_instructions = """
+Before starting, read and follow the shared agent definition at `.agents/agents/service-worker.md`, then `.agents/fragments/worker-core.md`.
+
+Stay inside the single target repo. If given a WorkerBrief, treat it as the task contract and keep scope limited to it.
+"""
