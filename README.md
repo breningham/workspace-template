@@ -159,10 +159,25 @@ tooling.
 
 ## Agent and architecture context
 
-[`AGENTS.md`](AGENTS.md) contains the canonical workspace instructions. Child
-repository instructions take precedence inside their directories. Shared agent
-and skill definitions live under `.agents/` and generate the harness-specific
-wrappers used by Claude Code, Codex, and GitHub Copilot.
+[`AGENTS.md`](AGENTS.md) contains the canonical workspace instructions, and
+[`CLAUDE.md`](CLAUDE.md) imports it and adds Claude routing. Child repository
+instructions take precedence inside their directories. Shared agent and skill
+definitions live under `.agents/` and generate the harness-specific wrappers
+used by Claude Code, Codex, and GitHub Copilot.
+
+The agent fleet has ten agents: `planner`, `service-worker`, `frontend-worker`,
+`briefing-agent`, `scout`, `codebase-investigator`, `code-simplifier`,
+`code-reviewer`, `static-code-reviewer` and `browser-reviewer`. Five workflow
+skills drive them:
+
+- `/ticket` runs a ticket from intake to pull request.
+- `/propose-change` does the same for a change that has no ticket.
+- `/review-prs` reviews teammates' pull requests that wait on you.
+- `/review-pass` reviews your own change before a pull request.
+- `/babysit-pr` watches your open pull request through review.
+
+In T3 Code, each skill runs its stages as grouped top-level threads; see
+[`docs/T3-ORCHESTRATION.md`](docs/T3-ORCHESTRATION.md).
 
 `codebase-memory-mcp` indexes code structure and supports cross-repository
 symbol, caller, callee, and impact searches. mise installs it. The index does
@@ -195,6 +210,14 @@ Execution plans under `docs/plans/` and scratch specifications under
 directories. Do not stage or commit their contents, and do not store secrets in
 them.
 
+## Reference documentation
+
+- [Workspace conventions](docs/POLYREPO_CONVENTIONS.md) — changes to this shell
+- [Workspace reference](docs/WORKSPACE-REFERENCE.md) — tooling, agents, MCP
+  servers, guard hooks, memory, and skill maintenance
+- [T3 Code orchestration](docs/T3-ORCHESTRATION.md) — thread-first workflows
+- [Architecture decisions](docs/adrs/) — durable cross-repository decisions
+
 ## Shell completions (zsh / fish)
 
 The tasks ship [`usage`](https://usage.jdx.dev) specs, so mise can complete task
@@ -222,18 +245,23 @@ mise completion fish > ~/.config/fish/completions/mise.fish
 ├── repos.yaml          # Repository catalogue and checkout configuration
 ├── mise.toml           # Pinned tools and workspace tasks
 ├── AGENTS.md           # Canonical agent instructions
+├── CLAUDE.md           # Imports AGENTS.md and adds Claude routing
 ├── skills-lock.json    # Pins the installed agent skills
 ├── docs/               # Shared guidance and architecture decision records
 │   ├── adrs/           # Tracked architecture decision records
 │   ├── plans/          # Local, git-ignored ticket plans
 │   └── superpowers/    # Local, git-ignored scratch specifications
-├── .agents/            # Shared agent and skill definitions
+├── .agents/            # Shared agent and skill definitions, MCP manifest
+├── .claude/            # Claude wrappers, skill links, settings and guard hooks
+├── .codex/             # Codex agent wrappers and generated MCP config
+├── .mise/              # Lock sidecars, when the workspace pins pipx tools
 ├── .githooks/          # pre-commit validation, wired by mise's postinstall
 ├── .scripts/           # Internal task implementations; invoke through mise
 └── <repository>/       # Independent, git-ignored child repositories
     └── .worktrees/     # Optional inline branch worktrees
 ```
 
-The shell tracks only its configuration, scripts, agent definitions, shared
-documentation, and ADRs. Child repositories, local planning files, and inline
-worktrees remain git-ignored.
+The shell tracks only its configuration, scripts, agent definitions (`.agents/`,
+`.claude/`, `.codex/`), lock files (`mise.lock`, `.mise/locks/`), shared
+documentation, and ADRs. Child repositories, local planning files, restored
+skills, local Claude state, and inline worktrees remain git-ignored.

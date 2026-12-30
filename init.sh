@@ -13,9 +13,10 @@ else
     echo "⚠️ .gitignore.example not found (already initialized?)."
 fi
 
-# 2. The agent-instruction symlinks (CLAUDE.md, GEMINI.md,
-#    .github/copilot-instructions.md → AGENTS.md) are committed in the template,
-#    so there's nothing to generate here — just edit AGENTS.md for your workspace.
+# 2. The agent instruction files are committed in the template: CLAUDE.md
+#    imports AGENTS.md and adds Claude routing; GEMINI.md and
+#    .github/copilot-instructions.md are symlinks to AGENTS.md. There's nothing
+#    to generate here — just edit AGENTS.md for your workspace.
 
 # 3. Reset Git history for the new project.
 if [ -d .git ]; then
