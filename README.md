@@ -51,8 +51,10 @@ the complete list.
 | Command                      | Purpose                                                                           |
 | ---------------------------- | --------------------------------------------------------------------------------- |
 | `mise run status`            | Show each checkout's branch, working-tree state, upstream sync, and index status. |
+| `mise run disk`              | Show disk used by each checkout, its worktrees and the tool caches.               |
 | `mise run update`            | Fast-forward every checkout without overwriting local work.                       |
 | `mise run update -- <tag>`   | Update only repositories with the given tag.                                      |
+| `mise run reset <repo>`      | Switch a checkout to its `repos.yaml` branch and fast-forward it.                 |
 | `mise run each -- <command>` | Run a command in every checkout, such as `mise run each -- git status -s`.        |
 | `mise run open`              | Open all checked-out repositories as a Zed workspace.                             |
 | `mise run graph build`       | Incrementally index every checkout in codebase-memory-mcp. `refresh` is an alias. |
@@ -98,11 +100,27 @@ mise run wt add example-service feature/example
 mise run wt rm example-service feature/example
 mise run wt list example-service
 mise run wt prune example-service
+mise run wt sweep example-service
+mise run wt dedupe example-service
 ```
+
+The add command reuses an existing local or remote branch. A new branch starts
+at `HEAD` unless a different start point is supplied as the final argument. It
+clones each `node_modules` directory from the canonical checkout with a
+copy-on-write copy where the filesystem supports one, then links the
+git-ignored files that the entry's `worktree_links` field names.
 
 Removal commands protect uncommitted and unpushed work; repository removal also
 refuses while linked worktrees exist. Never edit `.worktrees/` manually, and
 never run scripts from `.scripts/` directly.
+
+`wt sweep` removes the finished worktrees of one repository, or of every
+repository when none is named. A worktree is finished when its branch has no
+open pull request, its tree is clean, and its `HEAD` is contained in a merged or
+closed pull request. The command lists every worktree as `remove` or `keep` with
+the reason, then asks before removing anything. `wt dedupe` replaces the
+`node_modules` directories of existing worktrees with clones of the canonical
+checkout's.
 
 The agent launchers can create or reuse an inline worktree before starting the
 CLI:

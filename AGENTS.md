@@ -48,8 +48,11 @@ tasks** that wrap the scripts in `.scripts/`.
 | `mise run wt add <repo> <branch> [start-point]` | Add an inline worktree under `<repo>/.worktrees/<branch>/`. Resolves local → remote → new-off-`HEAD`, then runs that repo's `setup_commands`.                                                                   |
 | `mise run wt rm <repo> <branch>`                | Remove a worktree and its local branch (refuses unpushed/uncommitted work unless `--force`).                                                                                                                    |
 | `mise run wt list <repo>` / `wt prune <repo>`   | List or clean up inline worktrees.                                                                                                                                                                              |
+| `mise run wt sweep [repo]` / `wt dedupe <repo>` | `sweep` removes worktrees whose pull request is merged or closed. `dedupe` replaces worktree `node_modules` with clones of the canonical checkout's.                                                            |
 | `mise run claude <repo> [--worktree <branch>]`  | Start Claude in a canonical checkout or inline worktree. Same shape for `codex`, `copilot`, `opencode`. Arguments after `--` pass through to the CLI.                                                           |
+| `mise run disk`                                 | Show disk used by each checkout, its worktrees and the tool caches (`--prune` runs the caches' cleanup commands).                                                                                               |
 | `mise run update`                               | `git pull --ff-only` every canonical checkout (optional tag filter: `mise run update backend`).                                                                                                                 |
+| `mise run reset <repo>`                         | Switch a checkout (or `--all`) to its `repos.yaml` branch and fast-forward it. Skips uncommitted work and deletes no branches.                                                                                  |
 | `mise run each -- <cmd>`                        | Run a command in every checked-out repo (e.g. `mise run each -- git status -s`).                                                                                                                                |
 | `mise run graph <build\|refresh\|status>`       | Manage the codebase-memory-mcp index (see below).                                                                                                                                                               |
 | `mise run agents`                               | Re-inline the shared agent/skill bodies into the generated wrappers. `--check` reports drift without writing.                                                                                                   |
@@ -71,6 +74,7 @@ arguments (repo names, tags) in zsh/fish.
 | `checkout`       | `false` marks a catalogue-only entry: described for discovery, never cloned or indexed.                                        |
 | `tags`           | Grouping labels for `mise run setup -- <tag>`.                                                                                 |
 | `setup_commands` | Array run inside the repo after checkout (e.g. `mise use node@24`, `npm i`). `setup_command` (singular string) also supported. |
+| `worktree_links` | Git-ignored files (e.g. `.env`) that `mise run wt add` links from the canonical checkout into each new worktree.               |
 | `description`    | Multi-line context written for LLMs — keep it useful, not a one-liner.                                                         |
 
 A top-level `global.setup_commands` block runs in every repo after checkout,

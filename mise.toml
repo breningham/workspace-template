@@ -82,17 +82,25 @@ description = "Start OpenCode in a canonical checkout or inline worktree"
 run = "./.scripts/opencode.sh"
 
 [tasks.wt]
-description = "Manage inline repository worktrees (subcommands: add, rm, list, prune)"
+description = "Manage inline repository worktrees (subcommands: add, rm, list, prune, sweep, dedupe)"
 usage = '''
-arg "<command>" help="add | rm | list | prune"
+arg "<command>" help="add | rm | list | prune | sweep | dedupe"
 arg "[repo]" help="Repository name"
 arg "[branch]" help="Branch name"
 arg "[start_point]" help="Start point for a new branch (default: HEAD)"
-flag "-y --yes" help="Skip the confirmation prompt on rm"
+flag "-y --yes" help="Skip the confirmation prompt on rm, sweep and dedupe"
 flag "--force" help="rm: delete even when the worktree holds unpushed or uncommitted work"
 complete "repo" run="yq '.repos[] | select(.checkout != false) | .name' repos.yaml"
 '''
 run = "./.scripts/worktree.sh"
+
+[tasks.disk]
+description = "Show disk used by each checkout, its worktrees and the tool caches (--prune empties the caches)"
+usage = '''
+flag "--prune" help="Run the tool caches' own cleanup commands before reporting"
+flag "-y --yes" help="Skip the confirmation prompt on --prune"
+'''
+run = "./.scripts/disk.sh"
 
 [tasks.update]
 description = "Pull latest (ff-only) for every canonical checkout (optional tag filter: mise run update backend)"
@@ -101,6 +109,15 @@ arg "[tag]" help="Only update repos with this tag"
 complete "tag" run="yq '.repos[].tags[]' repos.yaml | sort -u"
 '''
 run = "./.scripts/update.sh"
+
+[tasks.reset]
+description = "Switch a checkout (or --all) to its repos.yaml branch and fast-forward it; keeps other branches and skips uncommitted work"
+usage = '''
+arg "[repo]" help="Repository name"
+flag "--all" help="Reset every canonical checkout"
+complete "repo" run="yq '.repos[] | select(.checkout != false) | .name' repos.yaml"
+'''
+run = "./.scripts/reset.sh"
 
 [tasks.each]
 description = "Run a command in every canonical checkout (e.g. mise run each -- git status -s)"
