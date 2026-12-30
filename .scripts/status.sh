@@ -15,7 +15,7 @@ INDEXED_PATHS=$(codebase-memory-mcp cli list_projects '{}' 2>/dev/null \
     || true)
 
 graph_indexed() { # $1 = absolute repo path
-    printf '%s\n' "$INDEXED_PATHS" | grep -qxF "$1"
+    grep -qxF "$1" <<< "$INDEXED_PATHS"
 }
 
 sync_str() { # $1 = repo path → ↑ahead ↓behind, ✓ in sync, or — no upstream

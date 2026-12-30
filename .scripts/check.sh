@@ -76,7 +76,7 @@ echo "▸ docs"
 TASKS=$(mise tasks --no-header 2>/dev/null | awk '{print $1}')
 DOC_FILES="README.md AGENTS.md"
 for t in $(grep -rhoE "mise run [a-z-]+" $DOC_FILES docs/*.md 2>/dev/null | awk '{print $3}' | sort -u); do
-    echo "$TASKS" | grep -qx "$t" || err "documented task does not exist: mise run $t"
+    grep -qx "$t" <<< "$TASKS" || err "documented task does not exist: mise run $t"
 done
 for t in $TASKS; do
     grep -q "mise run $t" README.md || warn "task not documented in README: $t"
@@ -90,7 +90,7 @@ echo "▸ skills"
 LOCKED_SKILLS=$(yq -p json -o=t '.skills | keys | .[]' skills-lock.json 2>/dev/null)
 MISSING_SKILLS=""
 for name in $LOCKED_SKILLS; do
-    [ -e ".agents/skills/$name" ] || MISSING_SKILLS="$MISSING_SKILLS $name"
+    [ -f ".agents/skills/$name/SKILL.md" ] || MISSING_SKILLS="$MISSING_SKILLS $name"
 done
 if [ -n "$MISSING_SKILLS" ]; then
     warn "locked skills not installed:$MISSING_SKILLS — run: mise run skills"
@@ -105,7 +105,7 @@ ORPHANS=""
 for dir in .agents/skills/* .claude/skills/*; do
     [ -e "$dir" ] || continue
     name=$(basename "$dir")
-    echo "$LOCKED_SKILLS" | grep -qx "$name" && continue
+    grep -qx "$name" <<< "$LOCKED_SKILLS" && continue
     git ls-files --error-unmatch "$dir" >/dev/null 2>&1 && continue
     ORPHANS="$ORPHANS $name"
 done

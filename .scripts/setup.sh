@@ -32,7 +32,7 @@ while read -r repo; do
     URL=$(echo "$repo" | yq '.url')
     TAGS=$(echo "$repo" | yq '.tags[]')
 
-    if [ -n "$TARGET_TAG" ] && ! echo "$TAGS" | grep -q "^$TARGET_TAG$"; then
+    if [ -n "$TARGET_TAG" ] && ! grep -q "^$TARGET_TAG$" <<< "$TAGS"; then
         continue
     fi
 

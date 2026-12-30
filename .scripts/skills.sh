@@ -15,7 +15,7 @@ NAMES=$(yq -p json -o=t '.skills | keys | .[]' "$LOCK")
 
 MISSING=""
 for name in $NAMES; do
-    if [ ! -e "$AGENT_DIR/$name" ]; then
+    if [ ! -f "$AGENT_DIR/$name/SKILL.md" ]; then
         MISSING="$MISSING $name"
     fi
 done
@@ -26,9 +26,10 @@ if [ -n "$MISSING" ] || [ "$FORCE" == "--force" ] || [ "$FORCE" == "true" ]; the
 fi
 
 # experimental_install only writes .agents/skills; Claude Code reads .claude/skills.
+mkdir -p "$CLAUDE_DIR"
 LINKED=""
 for name in $NAMES; do
-    [ -e "$AGENT_DIR/$name" ] || continue
+    [ -f "$AGENT_DIR/$name/SKILL.md" ] || { echo "❌ Skill $name has no SKILL.md after restore."; exit 1; }
     [ -e "$CLAUDE_DIR/$name" ] && continue
     ln -sfn "../../.agents/skills/$name" "$CLAUDE_DIR/$name"
     LINKED="$LINKED $name"
