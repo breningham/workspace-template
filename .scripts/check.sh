@@ -67,6 +67,11 @@ if ./.scripts/agents.sh --check; then
 else
     err "generated agent/skill files are stale"
 fi
+if python3 ./.scripts/mcp.py --check; then
+    ok "MCP configs match .agents/mcp.yaml"
+else
+    err "generated MCP configs are stale"
+fi
 
 echo "▸ formatting"
 if prettier --check . >/dev/null 2>&1; then

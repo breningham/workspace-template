@@ -60,6 +60,7 @@ tasks** that wrap the scripts in `.scripts/`.
 | `mise run each -- <cmd>`                        | Run a command in every checked-out repo (e.g. `mise run each -- git status -s`).                                                                                             |
 | `mise run graph <build\|refresh\|status>`       | Manage the codebase-memory-mcp index (see below).                                                                                                                            |
 | `mise run agents`                               | Re-inline the shared agent/skill bodies into the generated wrappers. `--check` reports drift without writing.                                                                |
+| `mise run mcp`                                  | Regenerate every harness MCP config from `.agents/mcp.yaml`. `--check` reports drift without writing; `--sync-repos` also approves the servers in child checkouts.           |
 | `mise run skills`                               | Restore the skills recorded in `skills-lock.json` (`--force` reinstalls all).                                                                                                |
 | `mise run check`                                | Validate the shell: repos.yaml schema, scripts, generated definitions, formatting, docs, tools.                                                                              |
 | `mise run format`                               | `prettier --write .` across the shell repo.                                                                                                                                  |
@@ -118,8 +119,9 @@ caller/callee/impact questions across repos.
 - **Where it lives:** codebase-memory-mcp manages its own index storage; each
   project is identified by its absolute checkout path. `mise run graph status`
   lists indexed projects and node counts.
-- **Querying:** via the `codebase-memory-mcp` MCP server wired in
-  `.mcp.json` (Claude Code).
+- **Querying:** via the `codebase-memory-mcp` MCP server. `.agents/mcp.yaml`
+  declares each MCP server once; `mise run mcp` generates the harness configs
+  from it. Edit the manifest, never `.mcp.json` or `.codex/config.toml`.
 - **Caveats:** cross-service HTTP edges are not in this graph — model those
   where your API specs live.
 

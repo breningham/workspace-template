@@ -64,6 +64,7 @@ the complete list.
 | `mise run graph status`      | Show indexed projects and node counts.                                            |
 | `mise run skills`            | Restore skills pinned in `skills-lock.json`; add `--force` to reinstall them.     |
 | `mise run agents`            | Regenerate Claude's wrappers from the shared agent and skill definitions.         |
+| `mise run mcp`               | Regenerate every harness MCP config from `.agents/mcp.yaml`.                      |
 | `mise run claude <repo>`     | Start Claude in a canonical checkout or inline worktree.                          |
 | `mise run codex <repo>`      | Start Codex in a canonical checkout or inline worktree.                           |
 | `mise run copilot <repo>`    | Start GitHub Copilot in a canonical checkout or inline worktree.                  |
@@ -161,10 +162,16 @@ and skill definitions live under `.agents/` and generate the harness-specific
 wrappers used by Claude Code, Codex, and GitHub Copilot.
 
 `codebase-memory-mcp` indexes code structure and supports cross-repository
-symbol, caller, callee, and impact searches. It is installed by mise and wired
-as an MCP server in `.mcp.json` (Claude Code).
-The index does not model HTTP calls between services — keep those contracts in
-your API specs.
+symbol, caller, callee, and impact searches. mise installs it. The index does
+not model HTTP calls between services — keep those contracts in your API specs.
+
+[`.agents/mcp.yaml`](.agents/mcp.yaml) is the one manifest of MCP servers for
+all harnesses. `mise run mcp` generates `.mcp.json` (Claude Code and Copilot),
+`.codex/config.toml` (Codex), the git-ignored `.agents/mcp_config.json`
+(Antigravity) and the managed permission entries in `.claude/settings.json`.
+Edit the manifest, never the generated files. The `github` server reads its
+token from `GITHUB_PERSONAL_ACCESS_TOKEN`; set that variable in the git-ignored
+`mise.local.toml`.
 
 ## Shared decisions and local plans
 

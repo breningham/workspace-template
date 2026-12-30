@@ -31,5 +31,28 @@ AGENT_BRANCH="$(git -C "$AGENT_PROJECT_DIR" branch --show-current 2>/dev/null ||
 export WORKSPACE_AGENT_HARNESS="codex"
 export WORKSPACE_AGENT_ID="$WORKSPACE_AGENT_HARNESS:$PROJECT:$AGENT_BRANCH"
 
+MCP_OVERRIDES=$(python3 - "$CODEX_CONFIG" <<'PYCODE'
+import json
+import sys
+import tomllib
+
+
+def toml_value(value):
+    if isinstance(value, dict):
+        return "{ " + ", ".join(json.dumps(key) + " = " + toml_value(item) for key, item in value.items()) + " }"
+    return json.dumps(value)
+
+
+with open(sys.argv[1], "rb") as config_file:
+    servers = tomllib.load(config_file).get("mcp_servers", {})
+for name, config in servers.items():
+    print("mcp_servers." + name + "=" + toml_value(config))
+PYCODE
+)
+MCP_ARGS=()
+while IFS= read -r override; do
+    [ -z "$override" ] || MCP_ARGS+=(-c "$override")
+done <<< "$MCP_OVERRIDES"
+
 cd "$WORKSPACE_ROOT"
-exec codex --cd "$AGENT_PROJECT_DIR" ${AGENT_ARGS+"${AGENT_ARGS[@]}"}
+exec codex ${MCP_ARGS+"${MCP_ARGS[@]}"} --cd "$AGENT_PROJECT_DIR" ${AGENT_ARGS+"${AGENT_ARGS[@]}"}

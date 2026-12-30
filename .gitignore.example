@@ -33,6 +33,9 @@ docs/superpowers/
 .claude/skills/*
 !.agents/skills/.gitkeep
 
+# Generated per machine by `mise run mcp`; it holds an absolute path.
+.agents/mcp_config.json
+
 .DS_Store
 
 # Local mise overrides (secrets, machine-specific env).

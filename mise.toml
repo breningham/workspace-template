@@ -5,6 +5,8 @@ node = "24"
 yq = "latest"
 # Prompts for the repo catalogue tasks (add-repo, edit-repo, rm-repo).
 gum = "latest"
+# Runs the MCP config generator and the skill metadata check.
+python = "3.13"
 prettier = "latest"
 # Drives the cross-repo code index (setup_commands in repos.yaml + the graph task).
 "github:DeusData/codebase-memory-mcp" = "latest"
@@ -154,6 +156,17 @@ usage = """
 flag "--check" help="Report stale generated files without rewriting them"
 """
 run = "./.scripts/agents.sh"
+
+[tasks.mcp]
+description = "Regenerate all harness MCP configs (.mcp.json, .codex/config.toml, .agents/mcp_config.json, .claude/settings.json) from .agents/mcp.yaml"
+usage = '''
+flag "--check" help="Report stale generated MCP configs without rewriting them"
+flag "--sync-repos" help="Also refresh enabledMcpjsonServers in checked-out child repos"
+flag "--only <target>" help="Only generate or check one target" {
+  choices "claude" "codex" "antigravity" "claude-settings"
+}
+'''
+run = "python3 .scripts/mcp.py"
 
 [tasks.skills]
 description = "Restore the agent skills recorded in skills-lock.json (--force reinstalls all)"
