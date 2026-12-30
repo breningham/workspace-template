@@ -20,7 +20,7 @@ global:
 repos:
   # Example 1: Standard microservice (default clone to <name>/)
   - name: document-service
-    url: git@github.com:ClickDealer/click-document-service.git
+    url: git@github.com:your-org/document-service.git
     branch: main
     tags:
       - backend
@@ -36,12 +36,12 @@ repos:
       - mise use node@24
       - npm install
 
-  # Example 2: Frontend monorepo. The canonical checkout is ./click-apps;
-  # concurrent branches live under ./click-apps/.worktrees/<branch>/ via
-  #   mise run wt add click-apps <branch>
+  # Example 2: Frontend monorepo. The canonical checkout is ./web-apps;
+  # concurrent branches live under ./web-apps/.worktrees/<branch>/ via
+  #   mise run wt add web-apps <branch>
   # Worktree state never belongs in this file.
-  - name: click-apps
-    url: git@github.com:ClickDealer/click-apps.git
+  - name: web-apps
+    url: git@github.com:your-org/web-apps.git
     tags:
       - frontend
       - monorepo
@@ -50,7 +50,7 @@ repos:
 
   # Example 3: Another service targeting a specific active branch
   - name: feature-flag-service
-    url: git@github.com:ClickDealer/click-feature-flag-service.git
+    url: git@github.com:your-org/feature-flag-service.git
     branch: develop
     tags:
       - backend
@@ -61,7 +61,7 @@ repos:
   # Example 4: Catalogued only — described for discovery, never cloned.
   # Set checkout: true (and add setup_commands) to check it out.
   - name: example-catalogued-service
-    url: git@github.com:ClickDealer/click-example-service.git
+    url: git@github.com:your-org/example-service.git
     checkout: false
     tags:
       - backend
