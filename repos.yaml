@@ -13,9 +13,11 @@ global:
   setup_commands:
     # Index each repo into codebase-memory-mcp exactly once. Linked worktrees
     # share their canonical checkout's index. IS_PRIMARY_CHECKOUT is exported
-    # by .scripts/_run-global-setup-commands.sh.
+    # by .scripts/_run-global-setup-commands.sh. Each command stays on one
+    # line; the `|-` block stops the catalogue tasks from folding a long one.
     - alias: index into codebase-memory-mcp
-      command: '[ ${IS_PRIMARY_CHECKOUT:-1} = 1 ] && { codebase-memory-mcp cli index_repository "{\"repo_path\": \"$PWD\"}" 2>/dev/null || echo indexing failed, non-fatal; } || echo skipped: not primary checkout'
+      command: |-
+        [ ${IS_PRIMARY_CHECKOUT:-1} = 1 ] && { codebase-memory-mcp cli index_repository "{\"repo_path\": \"$PWD\"}" 2>/dev/null || echo indexing failed, non-fatal; } || echo skipped: not primary checkout
 
 repos:
   # Example 1: Standard microservice (default clone to <name>/)

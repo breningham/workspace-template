@@ -49,7 +49,10 @@ SYNTAX_BAD=0
 for f in .scripts/*.sh; do
     bash -n "$f" 2>/dev/null || { err "$f: syntax error"; SYNTAX_BAD=1; }
 done
-[ "$SYNTAX_BAD" -eq 0 ] && ok "$(ls .scripts/*.sh | wc -l | tr -d ' ') scripts parse"
+for f in .scripts/*.fish; do
+    fish --no-execute "$f" 2>/dev/null || { err "$f: syntax error"; SYNTAX_BAD=1; }
+done
+[ "$SYNTAX_BAD" -eq 0 ] && ok "$(ls .scripts/*.sh .scripts/*.fish | wc -l | tr -d ' ') scripts parse"
 if command -v shellcheck >/dev/null 2>&1; then
     shellcheck -S warning .scripts/*.sh >/dev/null 2>&1 \
         && ok "shellcheck clean" \
@@ -123,7 +126,7 @@ if [ -n "$IGNORED_TRACKED" ]; then
 fi
 
 echo "▸ tools"
-for bin in git yq prettier skills; do
+for bin in git yq prettier skills fish gum; do
     command -v "$bin" >/dev/null 2>&1 || err "$bin not on PATH"
 done
 for bin in codebase-memory-mcp gh; do

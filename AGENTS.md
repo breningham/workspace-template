@@ -21,7 +21,10 @@ The cloned repos are git-ignored; this shell only tracks `repos.yaml`,
 1. **Never** run scripts in `.scripts/` directly — always use the mapped mise task.
 2. **Never** edit or delete a child repository's `.worktrees/` directory
    manually — manage inline worktrees with `mise run wt`.
-3. To add/change a repo: edit `repos.yaml`, then run `mise run setup`.
+3. Change `repos.yaml` entries through `mise run add-repo`, `edit-repo` and
+   `rm-repo`, not `yq`, which strips the blank lines between entries. Pass
+   every value as a flag, with `--no-clone` on `add-repo` and `--keep-files` on
+   `rm-repo`: the user clones (`mise run setup`) and deletes checkouts.
 4. Keep cross-project notes in this shell, isolated from the production repos.
 5. Commit changes to this shell directly on the default branch, in the smallest
    coherent commits. Run `mise run check` before committing.
@@ -38,28 +41,29 @@ tasks** that wrap the scripts in `.scripts/`.
 
 ### mise tasks (run from this directory)
 
-| Task                                            | What it does                                                                                                                                                                                                    |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mise run setup`                                | Bootstrap every repo in `repos.yaml` (idempotent — skips existing). Append a tag for a subset, e.g. `mise run setup -- backend`.                                                                                |
-| `mise run add <url>`                            | Add a new repo to `repos.yaml` and check it out. Prompts for name/description/branch/setup-commands (skip each with `--name`/`--description`/`--defaultBranch`/`--setupCommands`, or `--yes` for all defaults). |
-| `mise run rm <name>`                            | Remove a repo from `repos.yaml` and delete its checkout (`--keep-files` to drop the entry only; refuses while unpushed/uncommitted work or linked worktrees exist).                                             |
-| `mise run status`                               | One-screen overview: branch, dirty/clean, sync vs upstream, index status, plus drift.                                                                                                                           |
-| `mise run open`                                 | Launch the multi-root workspace in Zed for all cloned repos.                                                                                                                                                    |
-| `mise run wt add <repo> <branch> [start-point]` | Add an inline worktree under `<repo>/.worktrees/<branch>/`. Resolves local → remote → new-off-`HEAD`, then runs that repo's `setup_commands`.                                                                   |
-| `mise run wt rm <repo> <branch>`                | Remove a worktree and its local branch (refuses unpushed/uncommitted work unless `--force`).                                                                                                                    |
-| `mise run wt list <repo>` / `wt prune <repo>`   | List or clean up inline worktrees.                                                                                                                                                                              |
-| `mise run wt sweep [repo]` / `wt dedupe <repo>` | `sweep` removes worktrees whose pull request is merged or closed. `dedupe` replaces worktree `node_modules` with clones of the canonical checkout's.                                                            |
-| `mise run claude <repo> [--worktree <branch>]`  | Start Claude in a canonical checkout or inline worktree. Same shape for `codex`, `copilot`, `opencode`. Arguments after `--` pass through to the CLI.                                                           |
-| `mise run disk`                                 | Show disk used by each checkout, its worktrees and the tool caches (`--prune` runs the caches' cleanup commands).                                                                                               |
-| `mise run update`                               | `git pull --ff-only` every canonical checkout (optional tag filter: `mise run update backend`).                                                                                                                 |
-| `mise run reset <repo>`                         | Switch a checkout (or `--all`) to its `repos.yaml` branch and fast-forward it. Skips uncommitted work and deletes no branches.                                                                                  |
-| `mise run each -- <cmd>`                        | Run a command in every checked-out repo (e.g. `mise run each -- git status -s`).                                                                                                                                |
-| `mise run graph <build\|refresh\|status>`       | Manage the codebase-memory-mcp index (see below).                                                                                                                                                               |
-| `mise run agents`                               | Re-inline the shared agent/skill bodies into the generated wrappers. `--check` reports drift without writing.                                                                                                   |
-| `mise run skills`                               | Restore the skills recorded in `skills-lock.json` (`--force` reinstalls all).                                                                                                                                   |
-| `mise run check`                                | Validate the shell: repos.yaml schema, scripts, generated definitions, formatting, docs, tools.                                                                                                                 |
-| `mise run format`                               | `prettier --write .` across the shell repo.                                                                                                                                                                     |
-| `mise run upgrade`                              | Run `mise upgrade`, then commit the refreshed `mise.lock`.                                                                                                                                                      |
+| Task                                            | What it does                                                                                                                                                                 |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mise run setup`                                | Bootstrap every repo in `repos.yaml` (idempotent — skips existing). Append a tag for a subset, e.g. `mise run setup -- backend`.                                             |
+| `mise run add-repo --repoUrl <url>`             | Add a repo to `repos.yaml` and clone it. Prompts for each value not passed as a flag (`--help` lists them); `--yes` takes every default, `--no-clone` writes the entry only. |
+| `mise run edit-repo --name <name>`              | Change fields of a `repos.yaml` entry. Pass the fields as flags, or pick them at the prompt.                                                                                 |
+| `mise run rm-repo --name <name>`                | Remove a repo from `repos.yaml` and delete its checkout (`--keep-files` to drop the entry only; refuses while unpushed/uncommitted work or linked worktrees exist).          |
+| `mise run status`                               | One-screen overview: branch, dirty/clean, sync vs upstream, index status, plus drift.                                                                                        |
+| `mise run open`                                 | Launch the multi-root workspace in Zed for all cloned repos.                                                                                                                 |
+| `mise run wt add <repo> <branch> [start-point]` | Add an inline worktree under `<repo>/.worktrees/<branch>/`. Resolves local → remote → new-off-`HEAD`, then runs that repo's `setup_commands`.                                |
+| `mise run wt rm <repo> <branch>`                | Remove a worktree and its local branch (refuses unpushed/uncommitted work unless `--force`).                                                                                 |
+| `mise run wt list <repo>` / `wt prune <repo>`   | List or clean up inline worktrees.                                                                                                                                           |
+| `mise run wt sweep [repo]` / `wt dedupe <repo>` | `sweep` removes worktrees whose pull request is merged or closed. `dedupe` replaces worktree `node_modules` with clones of the canonical checkout's.                         |
+| `mise run claude <repo> [--worktree <branch>]`  | Start Claude in a canonical checkout or inline worktree. Same shape for `codex`, `copilot`, `opencode`. Arguments after `--` pass through to the CLI.                        |
+| `mise run disk`                                 | Show disk used by each checkout, its worktrees and the tool caches (`--prune` runs the caches' cleanup commands).                                                            |
+| `mise run update`                               | `git pull --ff-only` every canonical checkout (optional tag filter: `mise run update backend`).                                                                              |
+| `mise run reset <repo>`                         | Switch a checkout (or `--all`) to its `repos.yaml` branch and fast-forward it. Skips uncommitted work and deletes no branches.                                               |
+| `mise run each -- <cmd>`                        | Run a command in every checked-out repo (e.g. `mise run each -- git status -s`).                                                                                             |
+| `mise run graph <build\|refresh\|status>`       | Manage the codebase-memory-mcp index (see below).                                                                                                                            |
+| `mise run agents`                               | Re-inline the shared agent/skill bodies into the generated wrappers. `--check` reports drift without writing.                                                                |
+| `mise run skills`                               | Restore the skills recorded in `skills-lock.json` (`--force` reinstalls all).                                                                                                |
+| `mise run check`                                | Validate the shell: repos.yaml schema, scripts, generated definitions, formatting, docs, tools.                                                                              |
+| `mise run format`                               | `prettier --write .` across the shell repo.                                                                                                                                  |
+| `mise run upgrade`                              | Run `mise upgrade`, then commit the refreshed `mise.lock`.                                                                                                                   |
 
 Tasks carry [`usage`](https://usage.jdx.dev) specs, so mise completes their
 arguments (repo names, tags) in zsh/fish.

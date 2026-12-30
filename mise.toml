@@ -3,6 +3,8 @@
 # toolchain via its own mise.toml / setup_commands.
 node = "24"
 yq = "latest"
+# Prompts for the repo catalogue tasks (add-repo, edit-repo, rm-repo).
+gum = "latest"
 prettier = "latest"
 # Drives the cross-repo code index (setup_commands in repos.yaml + the graph task).
 "github:DeusData/codebase-memory-mcp" = "latest"
@@ -24,30 +26,51 @@ lockfile = true
 minimum_release_age = "6h"
 minimum_release_age_excludes = ["codex", "claude-code", "github:*"]
 
-[tasks.add]
-description = "Add a new repo to repos.yaml and check it out"
+[tasks.add-repo]
+description = "Add a repo to repos.yaml and clone it, prompting for any value not passed as a flag"
 usage = '''
-arg "<url>" help="Remote git URL (SSH or HTTPS)"
-flag "--name <name>" help="Local directory name (default: basename of url)"
-flag "--description <description>" help="Description (default: GitHub's, via gh)"
-flag "--defaultBranch <branch>" help="Branch to track (default: main)"
+flag "--repoUrl <url>" help="Remote git URL (SSH or HTTPS)"
+flag "--name <name>" help="Entry and directory name (default: the URL's basename)"
+flag "--branch <branch>" help="Branch to track (default: GitHub's default branch)"
+flag "--description <text>" help="Description written for agents (default: GitHub's)"
+flag "--tags <tags>" help="Comma-separated tags"
 flag "--setupCommands <cmds>" help="Comma-separated post-checkout commands"
-flag "--tags <tags>" help="Comma-separated grouping tags"
-flag "--no-clone" help="Only edit repos.yaml; don't clone"
-flag "-y --yes" help="Accept all defaults; no prompts"
+flag "--worktreeLinks <paths>" help="Comma-separated git-ignored files linked into worktrees"
+flag "--checkout <checkout>" help="false catalogues the repo without cloning it" {
+  choices "true" "false"
+}
+flag "--no-clone" help="Write the entry only; clone later with mise run setup"
+flag "-y --yes" help="Take the defaults for every value not passed; no prompts"
 '''
-run = "./.scripts/add.sh"
+run = "./.scripts/repo.fish add"
 
-[tasks.rm]
+[tasks.edit-repo]
+description = "Change fields of a repos.yaml entry; prompts for the repo and fields when none are passed"
+usage = '''
+flag "--name <name>" help="Entry to change"
+complete "name" run="yq '.repos[].name' repos.yaml"
+flag "--repoUrl <url>" help="Remote git URL"
+flag "--branch <branch>" help="Branch to track; empty removes it"
+flag "--description <text>" help="Description written for agents; empty removes it"
+flag "--tags <tags>" help="Comma-separated tags, replacing the current ones; empty removes them"
+flag "--setupCommands <cmds>" help="Comma-separated post-checkout commands, replacing the current ones; empty removes them"
+flag "--worktreeLinks <paths>" help="Comma-separated worktree links, replacing the current ones; empty removes them"
+flag "--checkout <checkout>" help="false keeps the entry catalogued only; the files on disk are untouched" {
+  choices "true" "false"
+}
+'''
+run = "./.scripts/repo.fish edit"
+
+[tasks.rm-repo]
 description = "Remove a repo from repos.yaml and delete its checkout"
 usage = '''
-arg "<name>" help="Repo name (as in repos.yaml)"
+flag "--name <name>" help="Entry to remove"
 complete "name" run="yq '.repos[].name' repos.yaml"
-flag "-y --yes" help="Skip the confirmation prompt"
-flag "--keep-files" help="Drop the repos.yaml entry only; keep files"
+flag "-y --yes" help="Skip the prompts, including the confirmation"
+flag "--keep-files" help="Drop the repos.yaml entry only; keep the files"
 flag "--force" help="Delete even when the checkout holds unpushed or uncommitted work"
 '''
-run = "./.scripts/rm.sh"
+run = "./.scripts/repo.fish rm"
 
 [tasks.status]
 description = "Show branch / dirty / sync / graph status for every repo"

@@ -14,9 +14,12 @@ cross-repo code index for structural code queries across services.
 - **[mise](https://mise.jdx.dev/)** — the task runner; it provisions the rest of
   the toolchain from `mise.toml`, including the code-index CLI
 
-Optional, for individual tasks:
+Installed outside mise, for individual tasks:
 
-- **[GitHub CLI](https://cli.github.com/)** — repository discovery and `mise run add`
+- **[fish](https://fishshell.com/)** — runs `mise run add-repo`, `edit-repo` and
+  `rm-repo`; `mise run check` also requires it
+- **[GitHub CLI](https://cli.github.com/)** — repository discovery, the
+  `mise run add-repo` defaults and `mise run wt sweep`
 - **[Zed](https://zed.dev/)** — the `mise run open` multi-root launcher
 
 ## Getting started
@@ -86,12 +89,16 @@ repository.
 - Additional branches use inline worktrees under `<name>/.worktrees/<branch>/`
   without changing `repos.yaml`.
 
-Add or remove repositories through the workspace tasks:
+Add, change or remove repositories through the workspace tasks. Each prompts
+for anything not passed as a flag; `--help` lists the flags.
 
 ```bash
-mise run add git@github.com:example/example-service.git
-mise run rm example-service
+mise run add-repo --repoUrl git@github.com:your-org/example-service.git
+mise run edit-repo --name example-service --branch develop
+mise run rm-repo --name example-service
 ```
+
+Do not edit entries with `yq`: it removes the blank lines between them.
 
 Manage inline worktrees with:
 
@@ -175,8 +182,8 @@ them.
 ## Shell completions (zsh / fish)
 
 The tasks ship [`usage`](https://usage.jdx.dev) specs, so mise can complete task
-names **and** their arguments — `mise run rm <TAB>` lists repo names, `mise run
-setup <TAB>` lists tags. The `usage` CLI (pinned in `mise.toml`) powers this;
+names **and** their arguments — `mise run rm-repo --name <TAB>` lists repo
+names, `mise run setup <TAB>` lists tags. The `usage` CLI (pinned in `mise.toml`) powers this;
 `mise install` provides it.
 
 Enable mise's completions once per shell:
