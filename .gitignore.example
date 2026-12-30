@@ -40,6 +40,12 @@ docs/superpowers/
 !.claude/skills/copilot-review
 !.agents/skills/pr-review/
 !.claude/skills/pr-review
+!.agents/skills/review-pass/
+!.claude/skills/review-pass
+!.agents/skills/review-prs/
+!.claude/skills/review-prs
+!.agents/skills/babysit-pr/
+!.claude/skills/babysit-pr
 
 # Generated per machine by `mise run mcp`; it holds an absolute path.
 .agents/mcp_config.json

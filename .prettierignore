@@ -8,3 +8,6 @@ docs/superpowers/
 !.agents/skills/writing-clearly-and-concisely/
 !.agents/skills/copilot-review/
 !.agents/skills/pr-review/
+!.agents/skills/review-pass/
+!.agents/skills/review-prs/
+!.agents/skills/babysit-pr/
