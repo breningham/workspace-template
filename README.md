@@ -20,6 +20,8 @@ Installed outside mise, for individual tasks:
   `rm-repo`; `mise run check` also requires it
 - **[GitHub CLI](https://cli.github.com/)** — repository discovery, the
   `mise run add-repo` defaults and `mise run wt sweep`
+- **[jq](https://jqlang.org/)** — the Claude guard hooks, the links into child
+  checkouts and worktree removal
 - **[Zed](https://zed.dev/)** — the `mise run open` multi-root launcher
 
 ## Getting started
@@ -164,6 +166,14 @@ wrappers used by Claude Code, Codex, and GitHub Copilot.
 `codebase-memory-mcp` indexes code structure and supports cross-repository
 symbol, caller, callee, and impact searches. mise installs it. The index does
 not model HTTP calls between services — keep those contracts in your API specs.
+
+`mise run setup` and `mise run wt add` link the workspace's Claude subagents,
+skills and MCP config into each checkout and worktree, and hide the links
+through the clone's local exclude file. A session started inside a child
+repository, such as a T3 Code thread, then has the same fleet as a session
+started with `mise run claude`. A file the child repository tracks under the
+same name is never replaced. When the workspace has a `GLOSSARY.md`, setup
+links it the same way.
 
 [`.agents/mcp.yaml`](.agents/mcp.yaml) is the one manifest of MCP servers for
 all harnesses. `mise run mcp` generates `.mcp.json` (Claude Code and Copilot),

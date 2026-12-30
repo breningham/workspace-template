@@ -134,7 +134,7 @@ echo "▸ tools"
 for bin in git yq prettier skills fish gum; do
     command -v "$bin" >/dev/null 2>&1 || err "$bin not on PATH"
 done
-for bin in codebase-memory-mcp gh; do
+for bin in codebase-memory-mcp gh jq; do
     command -v "$bin" >/dev/null 2>&1 || warn "$bin not on PATH — some tasks will degrade"
 done
 [ -f mise.lock ] || warn "mise.lock missing — the toolchain is unpinned"

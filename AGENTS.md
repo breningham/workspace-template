@@ -82,9 +82,12 @@ arguments (repo names, tags) in zsh/fish.
 | `worktree_links` | Git-ignored files (e.g. `.env`) that `mise run wt add` links from the canonical checkout into each new worktree.               |
 | `description`    | Multi-line context written for LLMs — keep it useful, not a one-liner.                                                         |
 
-A top-level `global.setup_commands` block runs in every repo after checkout,
-before that repo's own `setup_commands` — and also for checkouts that already
-existed on disk when the block was added.
+A top-level `global.setup_commands` block runs in every repo and inline
+worktree after checkout, before that repo's own `setup_commands` — and also
+for checkouts that already existed on disk when the block was added. It
+indexes the repo and links the workspace's Claude subagents, skills, MCP config
+and `GLOSSARY.md` (when one exists) into it, git-excluded, so a session started
+inside a child repo has the same fleet.
 
 There is one canonical checkout per entry. Concurrent local work uses inline
 worktrees under `<name>/.worktrees/<branch>/`; that state never belongs in
