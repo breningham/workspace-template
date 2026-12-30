@@ -4,3 +4,7 @@ docs/superpowers/
 # Skills restored from skills-lock.json are third-party content. A
 # workspace-owned skill directory needs an exception below.
 .agents/skills/*/
+!.agents/skills/ce-simplify-code/
+!.agents/skills/writing-clearly-and-concisely/
+!.agents/skills/copilot-review/
+!.agents/skills/pr-review/

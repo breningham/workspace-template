@@ -32,6 +32,14 @@ docs/superpowers/
 .agents/skills/*
 .claude/skills/*
 !.agents/skills/.gitkeep
+!.agents/skills/ce-simplify-code/
+!.claude/skills/ce-simplify-code
+!.agents/skills/writing-clearly-and-concisely/
+!.claude/skills/writing-clearly-and-concisely
+!.agents/skills/copilot-review/
+!.claude/skills/copilot-review
+!.agents/skills/pr-review/
+!.claude/skills/pr-review
 
 # Generated per machine by `mise run mcp`; it holds an absolute path.
 .agents/mcp_config.json
