@@ -6,13 +6,32 @@
 !.github/
 !.agents/
 !.githooks/
+!.claude/
+!.codex/
+!.mise/
 !docs/
 docs/plans/
 docs/superpowers/
 
+# Claude Code keeps local state beside the shared definitions. Track the shared
+# definitions only.
+.claude/*
+!.claude/agents/
+!.claude/hooks/
+!.claude/output-styles/
+!.claude/settings.json
+!.claude/skills/
+
+# mise writes the lock sidecars for pipx tools here; the rest is machine state.
+.mise/*
+!.mise/locks/
+
 # Skills installed from skills-lock.json by `mise run skills` are machine
-# state, not tracked content.
+# state, not tracked content. A workspace-owned skill needs an exception below
+# for its source and one for its Claude link.
 .agents/skills/*
+.claude/skills/*
+!.agents/skills/.gitkeep
 
 .DS_Store
 
