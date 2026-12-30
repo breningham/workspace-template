@@ -67,7 +67,6 @@ the complete list.
 | `mise run claude <repo>`     | Start Claude in a canonical checkout or inline worktree.                          |
 | `mise run codex <repo>`      | Start Codex in a canonical checkout or inline worktree.                           |
 | `mise run copilot <repo>`    | Start GitHub Copilot in a canonical checkout or inline worktree.                  |
-| `mise run opencode <repo>`   | Start OpenCode in a canonical checkout or inline worktree.                        |
 | `mise run format`            | Format the workspace shell with Prettier.                                         |
 | `mise run upgrade`           | Run `mise upgrade`, then commit the refreshed `mise.lock`.                        |
 | `mise run check`             | Validate this workspace shell before committing changes to it.                    |
@@ -136,7 +135,6 @@ CLI:
 mise run claude example-service --worktree feature/example
 mise run codex example-service --worktree feature/example
 mise run copilot example-service --worktree feature/example
-mise run opencode example-service --worktree feature/example
 ```
 
 Omit `--worktree` to use the canonical checkout. Arguments after `--` pass
@@ -164,7 +162,7 @@ wrappers used by Claude Code, Codex, and GitHub Copilot.
 
 `codebase-memory-mcp` indexes code structure and supports cross-repository
 symbol, caller, callee, and impact searches. It is installed by mise and wired
-as an MCP server in `.mcp.json` (Claude Code) and `.opencode.json` (OpenCode).
+as an MCP server in `.mcp.json` (Claude Code).
 The index does not model HTTP calls between services — keep those contracts in
 your API specs.
 

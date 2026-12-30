@@ -2,7 +2,7 @@
 
 Git workflow for **this shell repo only** — the meta-repo that bootstraps and
 manages the polyrepo (`repos.yaml`, `mise.toml`, `mise.lock`, `.scripts/`,
-`docs/`, `.agents/`, `.githooks/`, `.mcp.json`, `.opencode.json`,
+`docs/`, `.agents/`, `.githooks/`, `.mcp.json`,
 `AGENTS.md`/`CLAUDE.md`, `.gitignore`, `README.md`). It does **not** apply to
 any cloned child repo — those are independent Git repos with their own
 branching, commit-message, and PR conventions; follow each repo's own rules

@@ -14,7 +14,6 @@ codex = "latest"
 claude-code = "latest"
 "npm:@github/copilot" = "latest"
 "npm:skills" = "latest"
-opencode = "latest"
 
 # Record every resolved tool version + checksum in mise.lock, so a fresh clone
 # installs the versions this workspace was last verified against rather than
@@ -99,10 +98,6 @@ run = "./.scripts/codex.sh"
 [tasks.copilot]
 description = "Start GitHub Copilot in a canonical checkout or inline worktree"
 run = "./.scripts/copilot.sh"
-
-[tasks.opencode]
-description = "Start OpenCode in a canonical checkout or inline worktree"
-run = "./.scripts/opencode.sh"
 
 [tasks.wt]
 description = "Manage inline repository worktrees (subcommands: add, rm, list, prune, sweep, dedupe)"

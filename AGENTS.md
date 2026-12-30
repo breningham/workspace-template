@@ -53,7 +53,7 @@ tasks** that wrap the scripts in `.scripts/`.
 | `mise run wt rm <repo> <branch>`                | Remove a worktree and its local branch (refuses unpushed/uncommitted work unless `--force`).                                                                                 |
 | `mise run wt list <repo>` / `wt prune <repo>`   | List or clean up inline worktrees.                                                                                                                                           |
 | `mise run wt sweep [repo]` / `wt dedupe <repo>` | `sweep` removes worktrees whose pull request is merged or closed. `dedupe` replaces worktree `node_modules` with clones of the canonical checkout's.                         |
-| `mise run claude <repo> [--worktree <branch>]`  | Start Claude in a canonical checkout or inline worktree. Same shape for `codex`, `copilot`, `opencode`. Arguments after `--` pass through to the CLI.                        |
+| `mise run claude <repo> [--worktree <branch>]`  | Start Claude in a canonical checkout or inline worktree. Same shape for `codex` and `copilot`. Arguments after `--` pass through to the CLI.                                 |
 | `mise run disk`                                 | Show disk used by each checkout, its worktrees and the tool caches (`--prune` runs the caches' cleanup commands).                                                            |
 | `mise run update`                               | `git pull --ff-only` every canonical checkout (optional tag filter: `mise run update backend`).                                                                              |
 | `mise run reset <repo>`                         | Switch a checkout (or `--all`) to its `repos.yaml` branch and fast-forward it. Skips uncommitted work and deletes no branches.                                               |
@@ -119,7 +119,7 @@ caller/callee/impact questions across repos.
   project is identified by its absolute checkout path. `mise run graph status`
   lists indexed projects and node counts.
 - **Querying:** via the `codebase-memory-mcp` MCP server wired in
-  `.mcp.json` (Claude Code) and `.opencode.json` (OpenCode).
+  `.mcp.json` (Claude Code).
 - **Caveats:** cross-service HTTP edges are not in this graph — model those
   where your API specs live.
 
