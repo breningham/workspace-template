@@ -1,0 +1,51 @@
+# Canonical MCP server manifest for the workspace.
+#
+# Edit this file, then run `mise run mcp` to regenerate:
+#   - .mcp.json                 (Claude Code & Copilot CLI)
+#   - .codex/config.toml        (Codex CLI)
+#   - .agents/mcp_config.json   (Antigravity, git-ignored)
+#   - .claude/settings.json     (managed MCP allow/deny entries)
+#
+# `mise run check` verifies generated files match this manifest.
+#
+# Fields for each server:
+#   type                  http or stdio
+#   url                   http only
+#   bearer_token_env_var  http only: the environment variable that holds the token
+#   command, args         stdio only
+#   env, env_lists        stdio only: literal environment values (a list joins with spaces)
+#   secret_env            stdio only: variables passed through from the environment
+#   only / exclude        limit the server to, or keep it from, claude, codex or antigravity
+#   auto_approve_tools    tools each harness may call without a prompt
+#   disabled_tools        tools each harness must not call
+#   codex                 Codex-only settings: default_tools_approval_mode, approve_tools
+#
+# Keep secrets out of this file. Put them in the git-ignored mise.local.toml.
+
+antigravity:
+  mcp_remote_package: mcp-remote@0.16.0
+
+servers:
+  github:
+    type: http
+    url: https://api.githubcopilot.com/mcp/
+    # Set this variable in mise.local.toml. Without it the server does not connect.
+    bearer_token_env_var: GITHUB_PERSONAL_ACCESS_TOKEN
+    # Copilot CLI ships a built-in GitHub MCP; copilot.sh strips this entry at runtime.
+
+  codebase-memory-mcp:
+    type: stdio
+    command: codebase-memory-mcp
+    args: []
+    codex:
+      default_tools_approval_mode: approve
+      approve_tools:
+        - trace_path
+        - manage_adr
+        - query_graph
+        - get_architecture
+        - get_graph_schema
+
+  context7:
+    type: http
+    url: https://mcp.context7.com/mcp

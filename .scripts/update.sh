@@ -29,7 +29,7 @@ while read -r repo; do
     NAME=$(echo "$repo" | yq '.name')
     TAGS=$(echo "$repo" | yq '.tags[]' 2>/dev/null)
 
-    if [ -n "$TARGET_TAG" ] && ! echo "$TAGS" | grep -q "^$TARGET_TAG$"; then
+    if [ -n "$TARGET_TAG" ] && ! grep -q "^$TARGET_TAG$" <<< "$TAGS"; then
         continue
     fi
 

@@ -1,12 +1,12 @@
 # Workspace Shell Conventions
 
 Git workflow for **this shell repo only** — the meta-repo that bootstraps and
-manages the polyrepo (`repos.yaml`, `mise.toml`, `mise.lock`, `.scripts/`,
-`docs/`, `.agents/`, `.githooks/`, `.mcp.json`, `.opencode.json`,
-`AGENTS.md`/`CLAUDE.md`, `.gitignore`, `README.md`). It does **not** apply to
-any cloned child repo — those are independent Git repos with their own
-branching, commit-message, and PR conventions; follow each repo's own rules
-there instead.
+manages the polyrepo (`repos.yaml`, `mise.toml`, `mise.lock`, `.mise/locks/`,
+`.scripts/`, `docs/`, `.agents/`, `.claude/`, `.codex/`, `.githooks/`,
+`.mcp.json`, `AGENTS.md`/`CLAUDE.md`, `.gitignore`, `.prettierignore`,
+`README.md`). It does **not** apply to any cloned child repo — those are
+independent Git repos with their own branching, commit-message, and PR
+conventions; follow each repo's own rules there instead.
 
 ## Workflow
 
@@ -48,11 +48,51 @@ install`'s postinstall hook restores it (`git config core.hooksPath
 
 ## Child repository worktrees
 
-- `repos.yaml` describes one canonical checkout per entry at `<name>/`; it
-  never records worktree state.
-- Concurrent local work uses inline worktrees under `<name>/.worktrees/<branch>/`
-  via `mise run wt add <repo> <branch> [start-point]`. Never edit or delete
-  that directory manually — `mise run wt rm` and `wt prune` know about the
-  linked-checkout bookkeeping.
-- `wt rm` and `rm` refuse to delete a checkout holding uncommitted, stashed,
-  or unpushed work unless given `--force`.
+- `repos.yaml` describes one canonical checkout at `<name>/`; it never records
+  linked worktrees.
+- Run `mise run wt add <repo> <branch> [start-point]` to create a concurrent
+  branch. Existing local or remote branches ignore the start point; new branches
+  default to `HEAD`.
+- Linked worktrees live under `<repo>/.worktrees/<branch>/`. The task adds this
+  directory to the clone's local exclude file, so child repositories do not need
+  to track a shared ignore rule.
+- Before setup, `wt add` clones the canonical checkout's `node_modules`
+  directories with APFS copy-on-write (`cp -c`), so a repo whose setup runs
+  `npm install` only pays for its differences; `npm ci` deletes the clone.
+  Where the clone fails, setup installs the dependencies as usual. It also
+  symlinks the repo's `worktree_links` (git-ignored files such as `.env`) from
+  the canonical checkout, so edits to them are shared.
+  `mise run wt dedupe <repo>` does the same for existing worktrees. `du` and
+  `mise run disk` count a clone at full size; `df` shows the real cost.
+- Workspace-wide update, open, graph, and each tasks operate on canonical
+  checkouts. `mise run status` and `mise run wt list` discover linked worktrees
+  from Git rather than `repos.yaml`.
+- Start an agent with
+  `mise run claude <repo> --worktree <branch> [--start-point <ref>]`, or replace
+  `claude` with `codex` or `copilot`. The launcher reuses an existing worktree
+  before creating one, and a new branch defaults to `HEAD`.
+- The Codex launcher explicitly passes workspace MCP definitions from
+  `.codex/config.toml` as CLI configuration overrides, preserving the target
+  checkout as its working directory. Direct `codex` launches in child repos
+  and app launches do not run this wrapper; do not assume they load the parent
+  workspace's MCP configuration.
+- Codex stdio credentials use `env_vars` to forward named variables from the
+  launch environment. Keep secret values out of tracked configuration. MCP
+  configuration discovery and successful server authentication are separate
+  checks; `codex mcp list` verifies the former only.
+- Remove worktrees through `mise run wt rm`, or `mise run wt sweep` for the
+  ones whose pull requests have all merged or closed; never delete their
+  directories by hand. `wt rm` and `rm-repo` refuse to delete a checkout
+  holding uncommitted, stashed, or unpushed work unless given `--force`, and
+  repository removal refuses while linked worktrees exist.
+- Tool-managed Claude and Codex worktrees are disposable agent environments,
+  not canonical workspace checkouts. Keep branch-owned, long-lived work in the
+  inline directory.
+
+## Why
+
+This shell is single-purpose tooling, not a shipped application — the
+overhead of feature branches and PRs (which earn their keep in the child
+repos, with CI, reviewers, and deploy pipelines) doesn't pay for itself here.
+Trunk-based, small commits keep the history a readable record of how the
+workspace tooling evolved.

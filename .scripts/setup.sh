@@ -32,7 +32,7 @@ while read -r repo; do
     URL=$(echo "$repo" | yq '.url')
     TAGS=$(echo "$repo" | yq '.tags[]')
 
-    if [ -n "$TARGET_TAG" ] && ! echo "$TAGS" | grep -q "^$TARGET_TAG$"; then
+    if [ -n "$TARGET_TAG" ] && ! grep -q "^$TARGET_TAG$" <<< "$TAGS"; then
         continue
     fi
 
@@ -57,6 +57,11 @@ while read -r repo; do
         echo "   ✅ $NAME already exists."
         ./.scripts/_run-global-setup-commands.sh "$NAME" "$NAME" "$YAML_FILE" \
             || fail "$NAME" "global setup commands failed"
+        while read -r worktree; do
+            echo "   🌿 ${worktree#"$PWD/"}"
+            ./.scripts/_run-global-setup-commands.sh "$NAME" "$worktree" "$YAML_FILE" \
+                || fail "${worktree#"$PWD/"}" "global setup commands failed"
+        done < <(git -C "$NAME" worktree list --porcelain | sed -n "s|^worktree \($PWD/$NAME/\.worktrees/.*\)|\1|p")
     fi
 done < <(yq -o=j -I=0 '.repos[]' "$YAML_FILE")
 

@@ -6,13 +6,54 @@
 !.github/
 !.agents/
 !.githooks/
+!.claude/
+!.codex/
+!.mise/
 !docs/
 docs/plans/
 docs/superpowers/
 
+# Claude Code keeps local state beside the shared definitions. Track the shared
+# definitions only.
+.claude/*
+!.claude/agents/
+!.claude/hooks/
+!.claude/output-styles/
+!.claude/settings.json
+!.claude/skills/
+
+# mise writes the lock sidecars for pipx tools here; the rest is machine state.
+.mise/*
+!.mise/locks/
+
 # Skills installed from skills-lock.json by `mise run skills` are machine
-# state, not tracked content.
+# state, not tracked content. A workspace-owned skill needs an exception below
+# for its source, one for its Claude link, and one in .prettierignore.
 .agents/skills/*
+.claude/skills/*
+!.agents/skills/.gitkeep
+!.agents/skills/ce-simplify-code/
+!.claude/skills/ce-simplify-code
+!.agents/skills/writing-clearly-and-concisely/
+!.claude/skills/writing-clearly-and-concisely
+!.agents/skills/copilot-review/
+!.claude/skills/copilot-review
+!.agents/skills/pr-review/
+!.claude/skills/pr-review
+!.agents/skills/review-pass/
+!.claude/skills/review-pass
+!.agents/skills/review-prs/
+!.claude/skills/review-prs
+!.agents/skills/babysit-pr/
+!.claude/skills/babysit-pr
+!.agents/skills/propose-change/
+!.claude/skills/propose-change
+!.agents/skills/ticket.md
+!.agents/skills/ticket
+!.claude/skills/ticket/
+
+# Generated per machine by `mise run mcp`; it holds an absolute path.
+.agents/mcp_config.json
 
 .DS_Store
 

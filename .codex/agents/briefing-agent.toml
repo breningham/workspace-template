@@ -1,0 +1,11 @@
+name = "briefing-agent"
+description = "RAG and context-compilation agent that gathers context and emits a compact WorkerBrief markdown document for a coding worker."
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
+sandbox_mode = "read-only"
+
+developer_instructions = """
+Before starting, read and follow the shared agent definition at `.agents/agents/briefing-agent.md`.
+
+Your final response must be exactly one WorkerBrief markdown document unless the shared definition says a required input is missing.
+"""

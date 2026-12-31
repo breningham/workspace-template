@@ -1,159 +1,141 @@
 # Agent operating context — workspace shell
 
-> Canonical agent instructions for this repo. `CLAUDE.md`, `GEMINI.md` and
-> `.github/copilot-instructions.md` are symlinks to this file — edit it here.
+> Canonical shared instructions. `GEMINI.md` and
+> `.github/copilot-instructions.md` link here; `CLAUDE.md` imports this file
+> and adds Claude routing. Edit shared guidance here.
 
-## What this repo is
+## Repository boundaries and instructions
 
-This is **not** an application. It's a thin shell that bootstraps and manages a
-polyrepo workspace of independent repositories. Each subdirectory is its own Git
-repo with its own deps, lint, and deploy pipeline — there is **no top-level
-build/test/lint**. Always `cd` into a specific repo before running its commands,
-and read that repo's own `CLAUDE.md`/`AGENTS.md`/`README.md` (they take
-precedence inside that repo).
+This is a thin polyrepo management shell, not an application. Each child
+repository has its own dependencies and pipelines. There is no top-level
+application build, test, or lint. Run commands inside the target repo/worktree.
 
-The cloned repos are git-ignored; this shell only tracks `repos.yaml`,
-`mise.toml`, `mise.lock`, `skills-lock.json`, `.scripts/`, `.agents/`,
-`.githooks/`, `docs/`, and the agent instruction symlinks.
+Before working in a child repo, read its `AGENTS.md`, `CLAUDE.md`, `README.md`,
+and `.github/copilot-instructions.md` where present. These take precedence
+inside that repo. Every agent, including Claude and Codex, must explicitly
+read and follow Copilot instructions if its harness does not load them.
+Inspect `.github/instructions/**/*.instructions.md` and apply files whose
+`applyTo` patterns match paths relative to the child repo root. Preserve task
+scopes such as review-only rules and follow relevant referenced instructions.
+Use the checkout or worktree being edited; resolve symlinks without repeatedly
+reading the same file.
 
-## Operational rules
+The workspace root is the directory holding this file. Workspace paths in this
+file and in the shared skills and agents (`docs/`, `repos.yaml`, `.agents/`,
+`.scripts/`) resolve from it, also in a session started in a child repo.
 
-1. **Never** run scripts in `.scripts/` directly — always use the mapped mise task.
-2. **Never** edit or delete a child repository's `.worktrees/` directory
-   manually — manage inline worktrees with `mise run wt`.
-3. To add/change a repo: edit `repos.yaml`, then run `mise run setup`.
-4. Keep cross-project notes in this shell, isolated from the production repos.
-5. Commit changes to this shell directly on the default branch, in the smallest
-   coherent commits. Run `mise run check` before committing.
+`repos.yaml` is the catalogue and working set. `checkout: false` means
+catalogued but unavailable locally. Follow each repo's own branch model.
 
-## How the tooling fits together
+## Essential operating rules
 
-Everything is driven by **`repos.yaml`** (the source of truth) through **mise
-tasks** that wrap the scripts in `.scripts/`.
+- Run scripts through their mapped mise tasks, never `.scripts/` directly.
+- Manage inline worktrees with `mise run wt`; never manually edit or delete
+  a child repo's `.worktrees/` directory. New worktrees default to `HEAD`;
+  specify a start point when needed.
+- Change `repos.yaml` entries through `mise run add-repo`, `edit-repo` and
+  `rm-repo` instead of yq, which strips the blank lines between entries. Pass
+  every value as a flag (`--help` lists them), `--no-clone` to `add-repo` and
+  `--keep-files` to `rm-repo`: the user clones (`mise run setup`) and deletes
+  checkouts, not the agent.
+- Keep cross-project notes in this shell, isolated from production repos.
+- For shell changes, read `docs/POLYREPO_CONVENTIONS.md`, work on the default
+  branch, and make small coherent commits. Run `mise run check` before
+  committing.
+- `setup` and `update` continue after individual failures; only their final
+  bare "complete" line signals success. Inspect reported failures.
+- Removal tasks protect uncommitted, stashed, and unpushed work. Do not bypass
+  those protections without authorization.
 
-- `repos.yaml` declares every repo, how to obtain it, and per-repo `setup_commands`.
-- `mise.toml` pins the toolchain and exposes the tasks below. Resolved versions
-  and checksums are recorded in `mise.lock`, so a fresh clone installs the
-  versions this workspace was last verified against.
+## Read the relevant reference
 
-### mise tasks (run from this directory)
+Read only what the task needs; repository-local docs take precedence.
 
-| Task                                            | What it does                                                                                                                                                                                                    |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mise run setup`                                | Bootstrap every repo in `repos.yaml` (idempotent — skips existing). Append a tag for a subset, e.g. `mise run setup -- backend`.                                                                                |
-| `mise run add <url>`                            | Add a new repo to `repos.yaml` and check it out. Prompts for name/description/branch/setup-commands (skip each with `--name`/`--description`/`--defaultBranch`/`--setupCommands`, or `--yes` for all defaults). |
-| `mise run rm <name>`                            | Remove a repo from `repos.yaml` and delete its checkout (`--keep-files` to drop the entry only; refuses while unpushed/uncommitted work or linked worktrees exist).                                             |
-| `mise run status`                               | One-screen overview: branch, dirty/clean, sync vs upstream, index status, plus drift.                                                                                                                           |
-| `mise run open`                                 | Launch the multi-root workspace in Zed for all cloned repos.                                                                                                                                                    |
-| `mise run wt add <repo> <branch> [start-point]` | Add an inline worktree under `<repo>/.worktrees/<branch>/`. Resolves local → remote → new-off-`HEAD`, then runs that repo's `setup_commands`.                                                                   |
-| `mise run wt rm <repo> <branch>`                | Remove a worktree and its local branch (refuses unpushed/uncommitted work unless `--force`).                                                                                                                    |
-| `mise run wt list <repo>` / `wt prune <repo>`   | List or clean up inline worktrees.                                                                                                                                                                              |
-| `mise run claude <repo> [--worktree <branch>]`  | Start Claude in a canonical checkout or inline worktree. Same shape for `codex`, `copilot`, `opencode`. Arguments after `--` pass through to the CLI.                                                           |
-| `mise run update`                               | `git pull --ff-only` every canonical checkout (optional tag filter: `mise run update backend`).                                                                                                                 |
-| `mise run each -- <cmd>`                        | Run a command in every checked-out repo (e.g. `mise run each -- git status -s`).                                                                                                                                |
-| `mise run graph <build\|refresh\|status>`       | Manage the codebase-memory-mcp index (see below).                                                                                                                                                               |
-| `mise run agents`                               | Re-inline the shared agent/skill bodies into the generated wrappers. `--check` reports drift without writing.                                                                                                   |
-| `mise run skills`                               | Restore the skills recorded in `skills-lock.json` (`--force` reinstalls all).                                                                                                                                   |
-| `mise run check`                                | Validate the shell: repos.yaml schema, scripts, generated definitions, formatting, docs, tools.                                                                                                                 |
-| `mise run format`                               | `prettier --write .` across the shell repo.                                                                                                                                                                     |
+| Work                                                                 | Reference                      |
+| -------------------------------------------------------------------- | ------------------------------ |
+| Shell configuration, scripts, git workflow                           | `docs/POLYREPO_CONVENTIONS.md` |
+| T3 Code thread-first orchestration, provider strengths, rundowns     | `docs/T3-ORCHESTRATION.md`     |
+| Mise flags, catalogue schema, launchers, toolchain, generated agents | `docs/WORKSPACE-REFERENCE.md`  |
+| MCP manifest, guard hooks, workspace memory, skill maintenance       | `docs/WORKSPACE-REFERENCE.md`  |
+| MCP and shell gotchas (GitHub CLI, zsh, T3)                          | `docs/WORKSPACE-REFERENCE.md`  |
+| Durable workspace and cross-repo decisions                           | `docs/adrs/`                   |
 
-Tasks carry [`usage`](https://usage.jdx.dev) specs, so mise completes their
-arguments (repo names, tags) in zsh/fish.
+Add a row for each convention doc the workspace writes. The shared agents read
+the rows that match their work. Use `mise tasks` and `README.md` for available
+workspace commands.
 
-### `repos.yaml` entry schema
+## Code discovery and memory
 
-| Field            | Notes                                                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `name`           | Local directory name.                                                                                                          |
-| `url`            | Remote git URL (SSH or HTTPS).                                                                                                 |
-| `branch`         | Branch to track — defaults to `main`.                                                                                          |
-| `checkout`       | `false` marks a catalogue-only entry: described for discovery, never cloned or indexed.                                        |
-| `tags`           | Grouping labels for `mise run setup -- <tag>`.                                                                                 |
-| `setup_commands` | Array run inside the repo after checkout (e.g. `mise use node@24`, `npm i`). `setup_command` (singular string) also supported. |
-| `description`    | Multi-line context written for LLMs — keep it useful, not a one-liner.                                                         |
+Prefer codebase-memory-mcp for structural discovery: `search_graph`,
+`trace_path`, `get_code_snippet`, then `query_graph` for complex relationships.
+Use `get_architecture` for an overview. Fall back to text search (`rg`/`Grep`)
+scoped to the target repo directory rather than the polyrepo root (a root
+search crosses every checkout and can time out). Index an unindexed repo before
+structural discovery. Cross-service HTTP edges are not in the graph; read the
+services' API specs for those.
 
-A top-level `global.setup_commands` block runs in every repo after checkout,
-before that repo's own `setup_commands` — and also for checkouts that already
-existed on disk when the block was added.
+Workspace memory (when the workspace configures a memory server; see
+`docs/WORKSPACE-REFERENCE.md`): search it before non-trivial work; after a
+notable decision, fix or gotcha, save it. Skip memory steps when none is
+configured. Never retain secrets or routine narration.
 
-There is one canonical checkout per entry. Concurrent local work uses inline
-worktrees under `<name>/.worktrees/<branch>/`; that state never belongs in
-`repos.yaml`.
+In T3 Code, multi-stage workflows run through grouped top-level stage threads
+bound to the repo's canonical project and `existing_worktree` per
+`docs/T3-ORCHESTRATION.md`.
 
-## Agent fleet
+## Agent and skill maintenance
 
-Subagents are defined once and shared across harnesses:
+Shared agent bodies live in `.agents/agents/`. Edit those sources, then run
+`mise run agents`; do not edit generated Claude/Copilot bodies. Write any
+agent-facing text (agents, skills, AGENTS.md) per the `writing-for-agents`
+skill. Codex wrappers
+live in `.codex/agents/`. Standard shared skills live in `.agents/skills/`;
+the ticket source is `.agents/skills/ticket.md`.
 
-- `.agents/agents/<name>.md` — the canonical, harness-neutral agent bodies.
-  **Edit these.**
-- `.agents/skills/<name>.md` — harness-neutral skill bodies, and
-  `.agents/skills/<name>/SKILL.md` — standard cross-harness skill packages.
-- `.agents/fragments/*.md` — reusable fragments included by the bodies above.
-- Generated wrappers (`.claude/agents/`, `.github/agents/`) inline the shared
-  bodies between include markers — never edit between the markers. After
-  editing a shared body, run `mise run agents`.
+MCP servers are declared once in `.agents/mcp.yaml`. Edit the manifest, then
+run `mise run mcp`; do not edit `.mcp.json` or `.codex/config.toml`.
 
-The agent launchers export `WORKSPACE_AGENT_HARNESS` and
-`WORKSPACE_AGENT_ID` (`<harness>:<repo>:<branch>`) so hooks and skills can
-identify the running agent.
+Use `/ticket` for ticket work, `/review-prs` for teammates' PRs awaiting your
+review, and `code-reviewer` for standalone review. Pass the exact worktree,
+branch, base ref, requirements, and verification results. Copilot review is
+optional and only runs when explicitly requested.
 
-## Cross-repo code index (codebase-memory-mcp)
+Use `npx skills find`, `npx skills add`, and `npx skills update` for installed
+skills. Install into the affected project by default; global installation
+requires an explicit user request. `skills-lock.json` records external skills;
+`mise run skills` restores them and links them for Claude. Workspace-owned
+skills are tracked instead; `docs/WORKSPACE-REFERENCE.md` lists the ignore
+exceptions and the Claude link each one needs. Keep triggers specific to the
+work a skill handles.
 
-A structural graph of the whole workspace is maintained so agents can ask
-caller/callee/impact questions across repos.
+## Documentation and plans
 
-- **How it's wired:** the `global.setup_commands` block in `repos.yaml` runs
-  `codebase-memory-mcp cli index_repository` on checkout, so a fresh
-  `mise run setup` indexes everything. `mise run graph build` backfills or
-  incrementally rebuilds existing checkouts.
-- **Where it lives:** codebase-memory-mcp manages its own index storage; each
-  project is identified by its absolute checkout path. `mise run graph status`
-  lists indexed projects and node counts.
-- **Querying:** via the `codebase-memory-mcp` MCP server wired in
-  `.mcp.json` (Claude Code) and `.opencode.json` (OpenCode).
-- **Caveats:** cross-service HTTP edges are not in this graph — model those
-  where your API specs live.
+Put shared conventions in `docs/` and durable architecture/workspace decisions
+in `docs/adrs/`. Domain language lives in the workspace `GLOSSARY.md`, when one
+exists; setup links it, git-excluded, into every checkout. Use its terms and
+edit it here. Keep shared docs grounded and dense, with explicit anti-patterns.
+Per-ticket plans belong in git-ignored `docs/plans/<ticket>.md`; individual
+scratch specs belong in git-ignored `docs/superpowers/`. Never stage these
+directories or store secrets there. Delete a ticket plan when it closes; save
+the outcome to workspace memory when one is configured, and any durable shared
+decision as an ADR.
 
-## Workspace docs (`docs/`)
+## Implementation and commits
 
-This shell's own `docs/` directory holds durable, cross-repo guidance —
-convention references and architecture decision records (ADRs). Don't confuse
-it with any individual repo's own `docs/` — a repo's own docs are scoped to
-that repo and take precedence there, same as its `CLAUDE.md`/`AGENTS.md`.
-
-**Writing here:** put cross-cutting conventions and architecture references in
-`docs/`. Store durable, shared architecture or workspace decisions in
-`docs/adrs/`; an ADR records the context, decision, and consequences rather
-than ticket execution steps. Keep shared docs dense and machine-readable, with
-grounded statements and explicit anti-patterns rather than prose summaries.
-
-Per-ticket implementation plans live in `docs/plans/`. They are private working
-contracts for one engineer, not team documentation: `docs/plans/` is
-git-ignored, and plans must never be staged or committed. `docs/superpowers/`
-is also git-ignored local scratch space. Never store secrets in either
-directory. Delete a plan when its ticket closes; save the durable outcome and
-capture any cross-repo decision as an ADR instead of preserving the plan.
-
-## Design principle
-
-**Take the simplest route to the objective.** Design from the goal, not from
-the shape of the current implementation. Prefer the approach with the fewest new
-concepts (abstractions, layers, config, indirection) that meets the acceptance
-criteria. Do not engineer for unrealistic failure states or speculative future
-needs. If a requirement genuinely seems to demand complexity, surface that
-trade-off before building it.
-
-## Code style
-
-- Do **not** add comments to code or tests unless explicitly asked.
-- If you need a paragraph-long comment to justify why a workaround is ok, fix
-  the code instead.
-
-## Committing
-
-- Follow conventions set by the project you are working in.
-- **Never rewrite history after a merge** — once a branch's commits have landed
-  on a long-lived branch, no rebase, no squash, no amend, no force-push.
-- Do **not** add yourself as a co-author on the commit or PR body, and do not
-  add agent attribution or tagging anywhere on a PR.
-- When opening a PR, follow that repo's pull request template if it has one.
+- Take the simplest route that meets the objective. Prefer deep modules over
+  single-use helpers, avoid speculative abstractions, layers, configuration, and
+  failure handling, and surface a required complexity trade-off before building it.
+- Before finishing substantive code edits outside `/ticket`, pass repo
+  mechanical checks (lint, typecheck, tests) and run a simplification pass
+  (`ce-simplify-code`); run `review-pass` before opening a PR.
+- Do not add code or test comments unless explicitly asked. Fix code that
+  needs a paragraph to justify a workaround.
+- Follow the target repo's commit conventions. Never add agent attribution,
+  co-author trailers, generated-by footers, or bot labels to commits or PRs.
+- Never rewrite history after a branch has landed on any long-lived branch:
+  no rebase, squash, amend, or force-push. Merge a newer base into it instead.
+- Follow the target repo's PR template, including `.github/PULL_REQUEST_TEMPLATE/`
+  variants, when opening a PR.
+- Write PR bodies that stay true after the next push or rebase: name the
+  tests, files, and checks themselves, and leave tallies of tests, suites,
+  files, or lines to the diff and CI.

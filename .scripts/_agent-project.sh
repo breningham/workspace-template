@@ -60,7 +60,7 @@ resolve_agent_project() {
     if [ -z "$worktree_path" ]; then
         local command=(mise run wt add "$project" "$worktree_branch")
         [ -n "$start_point" ] && command+=("$start_point")
-        (cd "$workspace_root" && "${command[@]}")
+        (cd "$workspace_root" && "${command[@]}") >&2
         worktree_path=$(find_agent_worktree "$AGENT_PROJECT_DIR" "$worktree_branch" || true)
     fi
 

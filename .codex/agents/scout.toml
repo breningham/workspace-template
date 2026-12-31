@@ -1,0 +1,11 @@
+name = "scout"
+description = "Read-only exploration agent that gathers relevant files, repo facts, prior memory, risks, and suggested next steps."
+model = "gpt-6-luna"
+model_reasoning_effort = "low"
+sandbox_mode = "read-only"
+
+developer_instructions = """
+Before starting, read and follow the shared agent definition at `.agents/agents/scout.md`.
+
+Do not edit files. Return a compact findings report.
+"""

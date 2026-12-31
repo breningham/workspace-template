@@ -3,47 +3,75 @@
 # toolchain via its own mise.toml / setup_commands.
 node = "24"
 yq = "latest"
+# Prompts for the repo catalogue tasks (add-repo, edit-repo, rm-repo).
+gum = "latest"
+# Runs the MCP config generator and the skill metadata check.
+python = "3.13"
 prettier = "latest"
 # Drives the cross-repo code index (setup_commands in repos.yaml + the graph task).
-"ubi:DeusData/codebase-memory-mcp" = "latest"
+"github:DeusData/codebase-memory-mcp" = "latest"
 # Powers shell completions for the tasks below (mise delegates to `usage`).
-"ubi:jdx/usage" = "latest"
+"github:jdx/usage" = "latest"
 codex = "latest"
 claude-code = "latest"
 "npm:@github/copilot" = "latest"
 "npm:skills" = "latest"
-opencode = "latest"
 
 # Record every resolved tool version + checksum in mise.lock, so a fresh clone
 # installs the versions this workspace was last verified against rather than
 # whatever "latest" resolves to that day.
 [settings]
 lockfile = true
+# Wait before a new release is installed, so a bad or malicious publish has time
+# to be pulled. The agent CLIs and GitHub release assets are excluded.
+minimum_release_age = "6h"
+minimum_release_age_excludes = ["codex", "claude-code", "github:*"]
 
-[tasks.add]
-description = "Add a new repo to repos.yaml and check it out"
+[tasks.add-repo]
+description = "Add a repo to repos.yaml and clone it, prompting for any value not passed as a flag"
 usage = '''
-arg "<url>" help="Remote git URL (SSH or HTTPS)"
-flag "--name <name>" help="Local directory name (default: basename of url)"
-flag "--description <description>" help="Description (default: GitHub's, via gh)"
-flag "--defaultBranch <branch>" help="Branch to track (default: main)"
+flag "--repoUrl <url>" help="Remote git URL (SSH or HTTPS)"
+flag "--name <name>" help="Entry and directory name (default: the URL's basename)"
+flag "--branch <branch>" help="Branch to track (default: GitHub's default branch)"
+flag "--description <text>" help="Description written for agents (default: GitHub's)"
+flag "--tags <tags>" help="Comma-separated tags"
 flag "--setupCommands <cmds>" help="Comma-separated post-checkout commands"
-flag "--tags <tags>" help="Comma-separated grouping tags"
-flag "--no-clone" help="Only edit repos.yaml; don't clone"
-flag "-y --yes" help="Accept all defaults; no prompts"
+flag "--worktreeLinks <paths>" help="Comma-separated git-ignored files linked into worktrees"
+flag "--checkout <checkout>" help="false catalogues the repo without cloning it" {
+  choices "true" "false"
+}
+flag "--no-clone" help="Write the entry only; clone later with mise run setup"
+flag "-y --yes" help="Take the defaults for every value not passed; no prompts"
 '''
-run = "./.scripts/add.sh"
+run = "./.scripts/repo.fish add"
 
-[tasks.rm]
+[tasks.edit-repo]
+description = "Change fields of a repos.yaml entry; prompts for the repo and fields when none are passed"
+usage = '''
+flag "--name <name>" help="Entry to change"
+complete "name" run="yq '.repos[].name' repos.yaml"
+flag "--repoUrl <url>" help="Remote git URL"
+flag "--branch <branch>" help="Branch to track; empty removes it"
+flag "--description <text>" help="Description written for agents; empty removes it"
+flag "--tags <tags>" help="Comma-separated tags, replacing the current ones; empty removes them"
+flag "--setupCommands <cmds>" help="Comma-separated post-checkout commands, replacing the current ones; empty removes them"
+flag "--worktreeLinks <paths>" help="Comma-separated worktree links, replacing the current ones; empty removes them"
+flag "--checkout <checkout>" help="false keeps the entry catalogued only; the files on disk are untouched" {
+  choices "true" "false"
+}
+'''
+run = "./.scripts/repo.fish edit"
+
+[tasks.rm-repo]
 description = "Remove a repo from repos.yaml and delete its checkout"
 usage = '''
-arg "<name>" help="Repo name (as in repos.yaml)"
+flag "--name <name>" help="Entry to remove"
 complete "name" run="yq '.repos[].name' repos.yaml"
-flag "-y --yes" help="Skip the confirmation prompt"
-flag "--keep-files" help="Drop the repos.yaml entry only; keep files"
+flag "-y --yes" help="Skip the prompts, including the confirmation"
+flag "--keep-files" help="Drop the repos.yaml entry only; keep the files"
 flag "--force" help="Delete even when the checkout holds unpushed or uncommitted work"
 '''
-run = "./.scripts/rm.sh"
+run = "./.scripts/repo.fish rm"
 
 [tasks.status]
 description = "Show branch / dirty / sync / graph status for every repo"
@@ -73,22 +101,26 @@ run = "./.scripts/codex.sh"
 description = "Start GitHub Copilot in a canonical checkout or inline worktree"
 run = "./.scripts/copilot.sh"
 
-[tasks.opencode]
-description = "Start OpenCode in a canonical checkout or inline worktree"
-run = "./.scripts/opencode.sh"
-
 [tasks.wt]
-description = "Manage inline repository worktrees (subcommands: add, rm, list, prune)"
+description = "Manage inline repository worktrees (subcommands: add, rm, list, prune, sweep, dedupe)"
 usage = '''
-arg "<command>" help="add | rm | list | prune"
+arg "<command>" help="add | rm | list | prune | sweep | dedupe"
 arg "[repo]" help="Repository name"
 arg "[branch]" help="Branch name"
 arg "[start_point]" help="Start point for a new branch (default: HEAD)"
-flag "-y --yes" help="Skip the confirmation prompt on rm"
+flag "-y --yes" help="Skip the confirmation prompt on rm, sweep and dedupe"
 flag "--force" help="rm: delete even when the worktree holds unpushed or uncommitted work"
 complete "repo" run="yq '.repos[] | select(.checkout != false) | .name' repos.yaml"
 '''
 run = "./.scripts/worktree.sh"
+
+[tasks.disk]
+description = "Show disk used by each checkout, its worktrees and the tool caches (--prune empties the caches)"
+usage = '''
+flag "--prune" help="Run the tool caches' own cleanup commands before reporting"
+flag "-y --yes" help="Skip the confirmation prompt on --prune"
+'''
+run = "./.scripts/disk.sh"
 
 [tasks.update]
 description = "Pull latest (ff-only) for every canonical checkout (optional tag filter: mise run update backend)"
@@ -97,6 +129,15 @@ arg "[tag]" help="Only update repos with this tag"
 complete "tag" run="yq '.repos[].tags[]' repos.yaml | sort -u"
 '''
 run = "./.scripts/update.sh"
+
+[tasks.reset]
+description = "Switch a checkout (or --all) to its repos.yaml branch and fast-forward it; keeps other branches and skips uncommitted work"
+usage = '''
+arg "[repo]" help="Repository name"
+flag "--all" help="Reset every canonical checkout"
+complete "repo" run="yq '.repos[] | select(.checkout != false) | .name' repos.yaml"
+'''
+run = "./.scripts/reset.sh"
 
 [tasks.each]
 description = "Run a command in every canonical checkout (e.g. mise run each -- git status -s)"
@@ -116,6 +157,17 @@ flag "--check" help="Report stale generated files without rewriting them"
 """
 run = "./.scripts/agents.sh"
 
+[tasks.mcp]
+description = "Regenerate all harness MCP configs (.mcp.json, .codex/config.toml, .agents/mcp_config.json, .claude/settings.json) from .agents/mcp.yaml"
+usage = '''
+flag "--check" help="Report stale generated MCP configs without rewriting them"
+flag "--sync-repos" help="Also refresh enabledMcpjsonServers in checked-out child repos"
+flag "--only <target>" help="Only generate or check one target" {
+  choices "claude" "codex" "antigravity" "claude-settings"
+}
+'''
+run = "python3 .scripts/mcp.py"
+
 [tasks.skills]
 description = "Restore the agent skills recorded in skills-lock.json (--force reinstalls all)"
 usage = """
@@ -126,6 +178,14 @@ run = "./.scripts/skills.sh"
 [tasks.check]
 description = "Validate the workspace shell: repos.yaml, scripts, generated definitions, docs, tools"
 run = "./.scripts/check.sh"
+
+[tasks.skills-check]
+description = "Validate skill metadata and report workspace/global Codex catalog size and duplicates"
+run = "python3 .scripts/check-skills.py"
+
+[tasks.upgrade]
+description = "Upgrade the workspace tools and commit the refreshed mise.lock (args pass through to mise upgrade)"
+run = "./.scripts/upgrade.sh"
 
 [tasks.format]
 description = "Format the workspace shell with Prettier"

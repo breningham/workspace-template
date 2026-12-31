@@ -6,21 +6,39 @@
 # Entries with `checkout: false` are catalogued only: described here for
 # discovery, never cloned or indexed. Flip to true to start working in one.
 
-# Commands run inside every repo after it is checked out, before its own
-# `setup_commands`. Used here to index each repo into the cross-repo code
-# graph. Remove this block if you don't use codebase-memory-mcp.
+# Commands run inside every repo and linked worktree after it is checked out,
+# before its own `setup_commands`. They index each repo into the cross-repo
+# code graph and link the workspace's agent context into it. Remove an entry
+# you do not use. YAML_FILE is the absolute path of this file; it comes from
+# .scripts/_run-global-setup-commands.sh.
 global:
   setup_commands:
     # Index each repo into codebase-memory-mcp exactly once. Linked worktrees
     # share their canonical checkout's index. IS_PRIMARY_CHECKOUT is exported
-    # by .scripts/_run-global-setup-commands.sh.
+    # by .scripts/_run-global-setup-commands.sh. Each command stays on one
+    # line; the `|-` block stops the catalogue tasks from folding a long one.
     - alias: index into codebase-memory-mcp
-      command: '[ ${IS_PRIMARY_CHECKOUT:-1} = 1 ] && { codebase-memory-mcp cli index_repository "{\"repo_path\": \"$PWD\"}" 2>/dev/null || echo indexing failed, non-fatal; } || echo skipped: not primary checkout'
+      command: |-
+        [ ${IS_PRIMARY_CHECKOUT:-1} = 1 ] && { codebase-memory-mcp cli index_repository "{\"repo_path\": \"$PWD\"}" 2>/dev/null || echo indexing failed, non-fatal; } || echo skipped: not primary checkout
+    # Link the workspace GLOSSARY.md, when one exists, into the checkout, hidden
+    # through the clone's local exclude file.
+    - alias: link domain glossary
+      command: |-
+        "$(dirname "$YAML_FILE")/.scripts/_link-glossary.sh" "$(dirname "$YAML_FILE")"
+    # Link the workspace's Claude subagents, skills and MCP config into the
+    # checkout, so a session started outside `mise run claude` gets them.
+    - alias: link workspace subagents and skills
+      command: |-
+        "$(dirname "$YAML_FILE")/.scripts/_link-claude.sh" "$(dirname "$YAML_FILE")"
+    # Link the workspace's Antigravity MCP config into the checkout.
+    - alias: link antigravity mcp config
+      command: |-
+        "$(dirname "$YAML_FILE")/.scripts/_link-antigravity.sh" "$(dirname "$YAML_FILE")"
 
 repos:
   # Example 1: Standard microservice (default clone to <name>/)
   - name: document-service
-    url: git@github.com:ClickDealer/click-document-service.git
+    url: git@github.com:your-org/document-service.git
     branch: main
     tags:
       - backend
@@ -36,12 +54,12 @@ repos:
       - mise use node@24
       - npm install
 
-  # Example 2: Frontend monorepo. The canonical checkout is ./click-apps;
-  # concurrent branches live under ./click-apps/.worktrees/<branch>/ via
-  #   mise run wt add click-apps <branch>
+  # Example 2: Frontend monorepo. The canonical checkout is ./web-apps;
+  # concurrent branches live under ./web-apps/.worktrees/<branch>/ via
+  #   mise run wt add web-apps <branch>
   # Worktree state never belongs in this file.
-  - name: click-apps
-    url: git@github.com:ClickDealer/click-apps.git
+  - name: web-apps
+    url: git@github.com:your-org/web-apps.git
     tags:
       - frontend
       - monorepo
@@ -50,7 +68,7 @@ repos:
 
   # Example 3: Another service targeting a specific active branch
   - name: feature-flag-service
-    url: git@github.com:ClickDealer/click-feature-flag-service.git
+    url: git@github.com:your-org/feature-flag-service.git
     branch: develop
     tags:
       - backend
@@ -61,7 +79,7 @@ repos:
   # Example 4: Catalogued only — described for discovery, never cloned.
   # Set checkout: true (and add setup_commands) to check it out.
   - name: example-catalogued-service
-    url: git@github.com:ClickDealer/click-example-service.git
+    url: git@github.com:your-org/example-service.git
     checkout: false
     tags:
       - backend

@@ -50,6 +50,24 @@ while IFS= read -r plugin_dir; do
     [ -z "$plugin_dir" ] || PLUGIN_ARGS+=(--plugin-dir "$plugin_dir")
 done <<< "$PROJECT_PLUGIN_DIRS"
 
+# --agent <name> drives the main thread, but the agent's front matter does not
+# reach it, so pass its model and effort unless the caller already did.
+AGENT_NAME=""
+AGENT_FLAGS=()
+for ((i = 0; i < ${#AGENT_ARGS[@]}; i++)); do
+    [ "${AGENT_ARGS[$i]}" = "--agent" ] && AGENT_NAME="${AGENT_ARGS[$((i + 1))]:-}"
+done
+AGENT_FILE="$WORKSPACE_ROOT/.claude/agents/$AGENT_NAME.md"
+if [ -n "$AGENT_NAME" ] && [ -f "$AGENT_FILE" ]; then
+    for field in model effort; do
+        grep -qx -- "--$field" <<< "$(printf '%s\n' ${AGENT_ARGS+"${AGENT_ARGS[@]}"})" && continue
+        value="$(yq --front-matter=extract ".$field // \"\"" "$AGENT_FILE")"
+        [ -z "$value" ] || AGENT_FLAGS+=("--$field" "$value")
+    done
+fi
+
 cd "$AGENT_PROJECT_DIR"
 exec claude --add-dir "$WORKSPACE_ROOT" --mcp-config "$MCP_CONFIG" \
+    --settings '{"attribution":{"commit":"","pr":""}}' \
+    ${AGENT_FLAGS+"${AGENT_FLAGS[@]}"} \
     ${PLUGIN_ARGS+"${PLUGIN_ARGS[@]}"} ${AGENT_ARGS+"${AGENT_ARGS[@]}"}
